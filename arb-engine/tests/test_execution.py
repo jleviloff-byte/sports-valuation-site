@@ -138,3 +138,22 @@ async def test_maker_taker_trade_through(env):
     assert await poll_makers(books, broker, db, fees) == 0  # no trade-through yet
     books.set("kalshi", "A", [(0.40, 100)], [(1 - p, 100)])  # ask drops to our price
     assert await poll_makers(books, broker, db, fees) == 1
+
+
+async def test_paper_fills_consume_liquidity(env):
+    s, db, risk = env
+    books = Books()
+    books.set("kalshi", "A", [(0.40, 500)], [(0.55, 100)])  # 100 YES at 0.45
+    broker = PaperBroker(books)
+    o = {
+        "venue": "kalshi",
+        "market_id": "A",
+        "side": "yes",
+        "action": "buy",
+        "count": 80,
+        "limit_price": 0.45,
+        "tif": "fok",
+        "client_order_id": "x",
+    }
+    assert (await broker.place(o))["status"] == "filled"
+    assert (await broker.place(o))["status"] == "rejected"  # only 20 left at 0.45

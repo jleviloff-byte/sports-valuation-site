@@ -45,16 +45,34 @@ class PaperBroker:
         self.books = books
         self.fees = fees or FeeRegistry()
         self.resting: dict[str, dict[str, Any]] = {}
+        # paper liquidity we already took: (venue, market, book side, price) -> (qty, time)
+        self.consumed: dict[tuple, tuple[float, float]] = {}
+        self.consume_ttl_s = 120.0
+
+    def _taken(self, key: tuple) -> float:
+        import time
+
+        q, t = self.consumed.get(key, (0.0, 0.0))
+        return q if time.monotonic() - t < self.consume_ttl_s else 0.0
+
+    def _take(self, key: tuple, qty: float) -> None:
+        import time
+
+        self.consumed[key] = (self._taken(key) + qty, time.monotonic())
 
     async def place(self, order: dict[str, Any]) -> dict[str, Any]:
         book = await self.books.get_book(order["venue"], order["market_id"])
         side, count, limit = order["side"], int(order["count"]), float(order["limit_price"])
         fee_model = self.fees.for_venue(order["venue"])
         oid = f"paper-{next(self._ids)}"
-        if order["action"] == "buy":
-            levels = [(lv.price, lv.size) for lv in book.asks(side) if lv.price <= limit + 1e-9]
+        venue, mid, act = order["venue"], order["market_id"], order["action"]
+        if act == "buy":
+            raw = [(lv.price, lv.size) for lv in book.asks(side) if lv.price <= limit + 1e-9]
         else:
-            levels = [(lv.price, lv.size) for lv in book.bids(side) if lv.price >= limit - 1e-9]
+            raw = [(lv.price, lv.size) for lv in book.bids(side) if lv.price >= limit - 1e-9]
+        # Paper fills do not move the real book; subtract what earlier paper fills already took.
+        levels = [(p, q - self._taken((venue, mid, act, side, p))) for p, q in raw]
+        levels = [(p, q) for p, q in levels if q > 0]
         avail = sum(q for _, q in levels)
         tif = order.get("tif", "fok")
         if tif == "fok" and avail < count:
@@ -71,6 +89,7 @@ class PaperBroker:
             if take <= 0:
                 break
             filled += take
+            self._take((venue, mid, act, side, p), take)
             cost += take * p
             fee += fee_model.exchange_fee(take, p)
         if tif == "gtc" and filled < count:

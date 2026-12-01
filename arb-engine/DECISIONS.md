@@ -23,3 +23,4 @@ One line each: decision, then why.
 - Strategy A on the live run never triggered (no net-positive taker-taker arb), so A vs B comparison relies on B's paper record plus A's counterfactual (every gross arb seen was net negative).
 - Polymarket US has no sandbox, so `demo` mode routes Kalshi orders to the Kalshi demo exchange and keeps Polymarket legs simulated; Polymarket orders are only sent in `live` mode.
 - Odds API book prices are never mixed with live exchange prices: without a key the book connector is dropped from live scans. Synthetic book fixtures exist only for offline demos and tests.
+- Paper broker subtracts liquidity it already took (per venue/market/side/price, 120s memory). The first evidence run started before this fix; in it two strategy-A trades hit the same Polymarket level within 10s (see REPORT.md).

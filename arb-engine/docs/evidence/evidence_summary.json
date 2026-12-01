@@ -1,93 +1,126 @@
 {
  "start_utc": "2026-12-01 15:25:25.660509",
- "end_utc": "2026-12-01 15:26:18.657544",
- "hours": 0.01,
- "scan_cycles": 2,
- "market_samples": 234,
+ "end_utc": "2026-12-01 16:25:22.317319",
+ "hours": 1.0,
+ "scan_cycles": 42,
+ "market_samples": 4914,
  "distinct_games": 117,
  "games_per_cycle_median": 117.0,
  "gross_margin_hist": {
-  "[-100.00%, -3.00%)": 53,
-  "[-3.00%, -2.00%)": 26,
-  "[-2.00%, -1.00%)": 88,
-  "[-1.00%, +0.00%)": 15,
-  "[+0.00%, +0.00%)": 50,
+  "[-100.00%, -3.00%)": 1098,
+  "[-3.00%, -2.00%)": 547,
+  "[-2.00%, -1.00%)": 2064,
+  "[-1.00%, +0.00%)": 303,
+  "[+0.00%, +0.00%)": 831,
   "[+0.00%, +1.00%)": 0,
-  "[+1.00%, +2.00%)": 2,
-  "[+2.00%, +3.00%)": 0,
-  "[+3.00%, +100.00%)": 0
+  "[+1.00%, +2.00%)": 63,
+  "[+2.00%, +3.00%)": 4,
+  "[+3.00%, +100.00%)": 4
  },
  "net_margin_hist": {
-  "[-100.00%, -3.00%)": 186,
-  "[-3.00%, -2.00%)": 24,
-  "[-2.00%, -1.00%)": 24,
-  "[-1.00%, +0.00%)": 0,
+  "[-100.00%, -3.00%)": 3867,
+  "[-3.00%, -2.00%)": 572,
+  "[-2.00%, -1.00%)": 469,
+  "[-1.00%, +0.00%)": 3,
   "[+0.00%, +0.00%)": 0,
-  "[+0.00%, +1.00%)": 0,
+  "[+0.00%, +1.00%)": 2,
   "[+1.00%, +2.00%)": 0,
   "[+2.00%, +3.00%)": 0,
-  "[+3.00%, +100.00%)": 0
+  "[+3.00%, +100.00%)": 1
  },
  "gross_margin_median": -0.010000000000000009,
- "net_margin_median": -0.03599999999999981,
- "share_samples_gross_positive": 0.008547008547008548,
- "share_samples_net_positive": 0.0,
+ "net_margin_median": -0.0371999999999999,
+ "share_samples_gross_positive": 0.014448514448514449,
+ "share_samples_net_positive": 0.0006105006105006105,
  "gross_margin_by_league": {
   "NCAAB": {
-   "n": 172,
+   "n": 3612,
    "median": -0.010000000000000009,
-   "best": 0.0,
-   "share_gt0": 0.0
+   "best": 0.05999999999999994,
+   "share_gt0": 0.0033222591362126247
   },
   "NBA": {
-   "n": 38,
+   "n": 798,
    "median": -0.010000000000000009,
    "best": 0.010000000000000009,
    "share_gt0": 0.05263157894736842
   },
   "NHL": {
-   "n": 24,
+   "n": 504,
    "median": -0.010000000000000009,
-   "best": 0.0,
-   "share_gt0": 0.0
+   "best": 0.020000000000000018,
+   "share_gt0": 0.03373015873015873
   }
  },
- "opportunities_gross": 2,
- "opportunities_net_positive_peak": 0,
- "opps_per_hour_gross": 135.8566568865598,
+ "opportunities_gross": 10,
+ "opportunities_net_positive_peak": 2,
+ "opps_per_hour_gross": 10.00929527107147,
  "opps_by_pair_league": {
-  "kalshi+polymarket_us|NBA": 2
+  "kalshi+polymarket_us|NBA": 2,
+  "kalshi+polymarket_us|NHL": 4,
+  "kalshi+polymarket_us|NCAAB": 4
  },
  "gross_edge_pcts": [
+  0.0,
+  0.0,
+  0.0,
   1.01,
-  1.01
+  1.01,
+  1.01,
+  1.01,
+  2.041,
+  7.527,
+  7.527
  ],
  "net_edge_pcts_at_100usd": [
+  -11.566,
+  -3.382,
+  -3.015,
+  -2.878,
   -2.707,
-  -2.189
+  -2.697,
+  -2.487,
+  -2.487,
+  5.067,
+  5.067
  ],
  "max_profitable_payout": [
   0.0,
-  0.0
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  31153.0,
+  38161.0
  ],
- "persistence_s_median": 98.002386,
- "persistence_s_p90": 98.002386,
+ "persistence_s_median": 1036.061492,
+ "persistence_s_p90": 3684.661618,
  "status_counts": {
-  "OK": 2
+  "OK": 10
  },
  "strategies": {
   "A": {
-   "attempts": 0,
-   "status": {},
-   "locked_pnl": 0,
-   "capital_deployed": 0,
-   "fees": 0,
-   "notes_sample": []
+   "attempts": 2,
+   "status": {
+    "filled": 1,
+    "unwound": 1
+   },
+   "locked_pnl": 2.12,
+   "capital_deployed": 119.97,
+   "fees": 3.34,
+   "notes_sample": [
+    "",
+    "leg 2 (polymarket_us) failed; unwound"
+   ]
   },
   "B": {
-   "attempts": 10,
+   "attempts": 168,
    "status": {
-    "resting": 10
+    "expired": 155,
+    "resting": 13
    },
    "locked_pnl": 0,
    "capital_deployed": 0,
