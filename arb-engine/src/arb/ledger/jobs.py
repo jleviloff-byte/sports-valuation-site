@@ -22,7 +22,9 @@ def side_value(yes_value: float, side: str) -> float:
     return yes_value if side == "yes" else 1.0 - yes_value
 
 
-async def settle(ledger: Ledger, results: ResultSource) -> dict[str, int]:
+async def settle(
+    ledger: Ledger, results: ResultSource, due_within_h: float | None = None
+) -> dict[str, int]:
     """Settle every open/hedged trade whose markets have all settled on their venues.
 
     Writes one settlements row and one settlement_payout entry per position, then a new trade
@@ -31,7 +33,13 @@ async def settle(ledger: Ledger, results: ResultSource) -> dict[str, int]:
     """
     out = {"checked": 0, "settled": 0, "disagree": 0}
     cache: dict[tuple[str, str], dict | None] = {}
+    horizon = None
+    if due_within_h is not None:
+        horizon = (datetime.now(UTC) + timedelta(hours=due_within_h)).replace(tzinfo=None)
     for t in ledger.current_trades(f"t.status IN {OPEN}"):
+        sa = t.get("settle_at")
+        if horizon is not None and sa and sa > horizon.isoformat():
+            continue  # long-dated: checked by the daily full sweep, not every cycle
         pos = ledger.positions(t["trade_id"])
         if not pos:
             continue  # e.g. a maker quote with no fills yet

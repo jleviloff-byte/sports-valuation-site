@@ -57,6 +57,8 @@ class Opportunity(Base):
     hurdle: Mapped[float | None] = mapped_column(Float, nullable=True)
     beats_hurdle: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     capital: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    match_class: Mapped[str | None] = mapped_column(String, nullable=True)
+    review_status: Mapped[str | None] = mapped_column(String, nullable=True)
 
     @property
     def persisted_s(self) -> float:

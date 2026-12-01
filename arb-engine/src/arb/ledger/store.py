@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS trades (
   edge_gross REAL, edge_net REAL, intended_size INTEGER,
   status TEXT NOT NULL CHECK (status IN {STATUSES}),
   notes TEXT, meta_json TEXT, data_source TEXT, recorded_at TEXT NOT NULL,
+  category TEXT, venues TEXT, match_class TEXT, settle_at TEXT, days_to_settle REAL,
+  annualized REAL, hurdle REAL, capital_json TEXT,
   UNIQUE (trade_id, version));
 CREATE INDEX IF NOT EXISTS ix_trades_id ON trades (trade_id, version);
 CREATE TABLE IF NOT EXISTS book_snapshots (
@@ -69,6 +71,17 @@ CREATE TABLE IF NOT EXISTS marks (
   qty INTEGER, mid REAL, bid REAL, value_mid REAL, value_bid REAL, marked_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_marks_trade ON marks (trade_id, marked_at);
 """
+
+TRADE_EXTRA = {
+    "category": "TEXT",
+    "venues": "TEXT",
+    "match_class": "TEXT",
+    "settle_at": "TEXT",
+    "days_to_settle": "REAL",
+    "annualized": "REAL",
+    "hurdle": "REAL",
+    "capital_json": "TEXT",
+}
 
 APPEND_ONLY = (
     "account",
@@ -104,6 +117,10 @@ class Ledger:
         cols = {r["name"] for r in self.q("PRAGMA table_info(ledger_entries)")}
         if "venue" not in cols:  # ledgers created before per-venue cash tracking
             self.con.execute("ALTER TABLE ledger_entries ADD COLUMN venue TEXT")
+        tcols = {r["name"] for r in self.q("PRAGMA table_info(trades)")}
+        for c, typ in TRADE_EXTRA.items():  # ledgers created before the all-markets build
+            if c not in tcols:
+                self.con.execute(f"ALTER TABLE trades ADD COLUMN {c} {typ}")
         for t in APPEND_ONLY:
             for op in ("UPDATE", "DELETE"):
                 self.con.execute(
@@ -156,6 +173,14 @@ class Ledger:
             meta_json=json.dumps(m, default=str),
             data_source=m.get("data_source", "live"),
             recorded_at=_ts(),
+            category=m.get("category") or m.get("sport", ""),
+            venues=",".join(venues) if venues else m.get("venue_pair", "").replace("+", ","),
+            match_class=m.get("classification") or ("SAME_VENUE" if strategy == "C" else None),
+            settle_at=_ts(m["settle_at"]) if m.get("settle_at") else None,
+            days_to_settle=m.get("days_to_settle"),
+            annualized=m.get("annualized"),
+            hurdle=m.get("hurdle"),
+            capital_json=json.dumps(m.get("capital")) if m.get("capital") else None,
         )
         return tid
 

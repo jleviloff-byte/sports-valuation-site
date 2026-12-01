@@ -150,7 +150,7 @@ class AllMarketsEngine:
 
     def watch(self) -> list[tuple[str, str]]:
         keys: set[tuple[str, str]] = set()
-        for p in self.match.tradable_pairs():
+        for p in self.match.candidate_pairs():  # approved and awaiting review
             keys.add((p.venue_a, p.market_a))
             keys.add((p.venue_b, p.market_b))
         for g in self.c_candidates():
@@ -187,8 +187,12 @@ class AllMarketsEngine:
     def detect(self) -> tuple[list[Opp], dict[str, int]]:
         stats = {"pairs": 0, "sets": 0, "stale": 0, "A": 0, "C": 0}
         opps: list[Opp] = []
-        pairs = self.match.tradable_pairs()
+        # every tradable candidate pair is priced; only approved EXACT/EQUIVALENT pairs trade.
+        # The rest are recorded as shadow opportunities so the report can show what the match
+        # review let through.
+        pairs = self.match.candidate_pairs(("EXACT", "EQUIVALENT", "UNSURE", "MISMATCH"))
         stats["pairs"] = len(pairs)
+        stats["pairs_approved"] = sum(1 for p in pairs if p.status == "approved")
         ms = self._markets(
             [(p.venue_a, p.market_a) for p in pairs] + [(p.venue_b, p.market_b) for p in pairs]
         )
@@ -205,7 +209,8 @@ class AllMarketsEngine:
                 legs = [self._leg(a, sa), self._leg(b, sb)]
                 if None in legs:
                     continue
-                if not self._fresh(legs):
+                approved = p.status == "approved" and p.classification in ("EXACT", "EQUIVALENT")
+                if approved and not self._fresh(legs):
                     stats["stale"] += 1
                     continue
                 if quick_net(legs, 1.0) <= 0:
@@ -223,7 +228,13 @@ class AllMarketsEngine:
                         1.0,
                         ev,
                         gross(legs, 1.0),
-                        {"pair_id": p.id, "classification": p.classification},
+                        {
+                            "pair_id": p.id,
+                            "classification": p.classification,
+                            "pair_status": p.status,
+                            "status": "OK" if approved else f"SHADOW_{p.classification}",
+                            "fresh": self._fresh(legs),
+                        },
                     )
                 )
                 stats["A"] += 1
@@ -312,6 +323,10 @@ class AllMarketsEngine:
                 row.hurdle = o.ref.get("hurdle")
                 row.beats_hurdle = o.ref.get("beats_hurdle")
                 row.capital = o.capital_by_venue()
+                row.match_class = o.ref.get("classification") or (
+                    "SAME_VENUE" if o.strategy == "C" else None
+                )
+                row.review_status = o.ref.get("pair_status")
             stale_strats = ("A", "C-yes", "C-no")
             for row in s.scalars(
                 select(Opportunity).where(
@@ -345,6 +360,9 @@ class AllMarketsEngine:
                 "venue_pair": "+".join(o.venues),
                 "payout_per_set": o.payout_per_set,
                 "data_source": "live",
+                "settle_at": o.settle.isoformat() if o.settle else None,
+                "days_to_settle": o.days_to_settle(),
+                "capital": o.capital_by_venue(),
                 **o.ref,
             },
         )
@@ -389,10 +407,13 @@ class AllMarketsEngine:
     async def act(self, opps: list[Opp], eligible) -> dict[str, int]:
         st = {"trades_A": 0, "trades_C": 0, "held": 0, "below_hurdle": 0, "no_cash": 0}
         for o in opps:
-            if o.net_edge > EDGE_REVIEW:
+            shadow = str(o.ref.get("status", "")).startswith("SHADOW_")
+            if o.net_edge > EDGE_REVIEW and o.ref.get("classification") not in ("MISMATCH",):
                 self._hold(o)
                 st["held"] += 1
                 continue
+            if shadow:
+                continue  # not approved: recorded, never traded
             if o.net_edge < self.s.min_net_edge_pct / 100.0:
                 continue
             if not o.ref.get("beats_hurdle", True):
@@ -494,7 +515,7 @@ class AllMarketsEngine:
         opps = self.price(opps)
         st["beat_hurdle"] = sum(1 for o in opps if o.ref.get("beats_hurdle"))
         for o in opps:
-            if o.net_edge > EDGE_REVIEW:
+            if o.net_edge > EDGE_REVIEW and not str(o.ref.get("status", "")).startswith("SHADOW_"):
                 o.ref["status"] = "HELD_EDGE"
         self.persist(opps)
         acted = await self.act(opps, eligible)
@@ -505,7 +526,9 @@ class AllMarketsEngine:
         st["marks"] = await mark_to_market(self.ledger, self.books, self.fees)
         self.cycles += 1
         if self.cycles % self.settle_every == 0:
-            st["settlement"] = await settle(self.ledger, self.books)
+            # positions due within 6h every settle_every cycles; everything once a day
+            full = self.cycles % max(1, int(86400 / self.poll_s)) == 0
+            st["settlement"] = await settle(self.ledger, self.books, None if full else 6.0)
         st["book_failures"] = dict(self.books.failures)
         self.last = st
         log.info("all-markets cycle: %s", st)

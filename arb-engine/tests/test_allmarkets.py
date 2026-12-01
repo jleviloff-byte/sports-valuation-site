@@ -134,10 +134,13 @@ def test_strategy_a_needs_an_approved_pair(env):
             )
         )
         ses.commit()
-    assert eng.detect()[0] == []  # pending: not eligible
+    shadow = eng.detect()[0]  # pending: recorded as a shadow opportunity, never traded
+    assert shadow and shadow[0].ref["status"] == "SHADOW_EXACT"
+    assert __import__("asyncio").run(eng.act(shadow, lambda o: True))["trades_A"] == 0
     eng.match.decide(1, approve=True)
     opps, _ = eng.detect()
     a = [o for o in opps if o.strategy == "A"][0]
+    assert a.ref["status"] == "OK"
     assert {(lg.venue, lg.side) for lg in a.legs} == {("kalshi", "yes"), ("polymarket_us", "no")}
     assert a.ev.sets > 0 and a.net_edge > 0
 

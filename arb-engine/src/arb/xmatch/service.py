@@ -202,6 +202,20 @@ class MatchService:
                 )
             )
 
+    def candidate_pairs(self, classes=(EXACT, EQUIVALENT)) -> list[PairReview]:
+        """Active pairs on two tradable venues in the given classes, approved or not."""
+        with self.db.session() as s:
+            return list(
+                s.scalars(
+                    select(PairReview).where(
+                        PairReview.active,
+                        PairReview.tradable,
+                        PairReview.classification.in_(list(classes)),
+                        PairReview.status != "rejected",
+                    )
+                )
+            )
+
     def queue(self, status: str = "pending", limit: int = 200) -> list[PairReview]:
         with self.db.session() as s:
             q = (
