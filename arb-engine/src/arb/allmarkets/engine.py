@@ -26,6 +26,7 @@ from arb.allmarkets.detect import (
     opp_key,
     quick_net,
 )
+from arb.allmarkets.economics import Rates
 from arb.config import Settings
 from arb.execution.broker import PaperBroker
 from arb.execution.strategies import (
@@ -87,6 +88,9 @@ class AllMarketsEngine:
         self.last: dict[str, Any] = {}
         self.cycles = 0
         self.settle_every = 10
+        self.rates = Rates()
+        for v, amt in settings.venue_funding(tuple(sorted(TRADABLE))).items():
+            ledger.set_funding(v, amt)
 
     async def aclose(self) -> None:
         await self.books.aclose()
@@ -301,6 +305,13 @@ class AllMarketsEngine:
                 row.max_profitable_payout = o.ev.max_profitable_sets * o.payout_per_set
                 row.best_profit = o.ev.profit
                 row.status = o.ref.get("status", "OK")
+                st = o.settle
+                row.settle_at = st.astimezone(UTC).replace(tzinfo=None) if st else None
+                row.days_to_settle = o.days_to_settle()
+                row.annualized = o.annualized()
+                row.hurdle = o.ref.get("hurdle")
+                row.beats_hurdle = o.ref.get("beats_hurdle")
+                row.capital = o.capital_by_venue()
             stale_strats = ("A", "C-yes", "C-no")
             for row in s.scalars(
                 select(Opportunity).where(
@@ -355,14 +366,42 @@ class AllMarketsEngine:
                     s.commit()
         log.warning("held for review (edge %.1f%%): %s %s", o.net_edge * 100, o.strategy, o.title)
 
+    def price(self, opps: list[Opp]) -> list[Opp]:
+        """Attach hurdle and annualized return; rank by annualized return, best first."""
+        for o in opps:
+            h = self.rates.hurdle(o.venues)
+            ann = o.annualized()
+            o.ref["hurdle"] = round(h, 6)
+            o.ref["annualized"] = None if ann is None else round(ann, 6)
+            o.ref["beats_hurdle"] = ann is not None and ann >= h
+        return sorted(opps, key=lambda o: -(o.ref.get("annualized") or -1e9))
+
+    def cash_ok(self, o: Opp) -> tuple[bool, str]:
+        """Money cannot move between venues mid-trade: each venue must fund its own legs."""
+        cash = self.ledger.venue_cash()
+        resting = self.ledger.resting_by_venue()
+        for v, need in o.capital_by_venue().items():
+            free = cash.get(v, 0.0) - resting.get(v, 0.0)
+            if free + 1e-9 < need:
+                return False, f"NO_CASH:{v} needs {need:.2f}, free {free:.2f}"
+        return True, ""
+
     async def act(self, opps: list[Opp], eligible) -> dict[str, int]:
-        st = {"trades_A": 0, "trades_C": 0, "held": 0}
+        st = {"trades_A": 0, "trades_C": 0, "held": 0, "below_hurdle": 0, "no_cash": 0}
         for o in opps:
             if o.net_edge > EDGE_REVIEW:
                 self._hold(o)
                 st["held"] += 1
                 continue
             if o.net_edge < self.s.min_net_edge_pct / 100.0:
+                continue
+            if not o.ref.get("beats_hurdle", True):
+                st["below_hurdle"] += 1
+                continue
+            ok, why = self.cash_ok(o)
+            if not ok:
+                st["no_cash"] += 1
+                log.info("skip %s %s: %s", o.strategy, o.title[:60], why)
                 continue
             if not self.execute or self.risk.killed or not eligible(o):
                 continue
@@ -408,7 +447,15 @@ class AllMarketsEngine:
                     continue
                 self.books.register_fees(mk.venue, mk.market_id, mk.extra)
                 self.books.register_fees(tk.venue, tk.market_id, tk.extra)
-                price = maker_price(m_bid, m_ask, t_ask, self.fees, mk.venue, tk.venue, min_edge)
+                settle = max(
+                    (x for x in (_aware(mk.expected_settle), _aware(tk.expected_settle)) if x),
+                    default=None,
+                )
+                need = min_edge
+                if settle is not None:  # the locked edge must also clear the hurdle, annualized
+                    days = max((settle - datetime.now(UTC)).total_seconds() / 86400, 1 / 24)
+                    need = max(min_edge, self.rates.hurdle([mk.venue, tk.venue]) * days / 365)
+                price = maker_price(m_bid, m_ask, t_ask, self.fees, mk.venue, tk.venue, need)
                 if price is None:
                     continue
                 n = int(self.budget // (price + t_ask))
@@ -444,6 +491,8 @@ class AllMarketsEngine:
 
     async def cycle(self, eligible=lambda o: True, eligible_pair=lambda p: True) -> dict:
         opps, st = self.detect()
+        opps = self.price(opps)
+        st["beat_hurdle"] = sum(1 for o in opps if o.ref.get("beats_hurdle"))
         for o in opps:
             if o.net_edge > EDGE_REVIEW:
                 o.ref["status"] = "HELD_EDGE"

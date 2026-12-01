@@ -42,7 +42,7 @@ class MemoryRecorder:
         self.legs.append(dict(leg, leg_id=lid, trade_id=trade_id, ts=now()))
         return lid
 
-    def cash(self, trade_id, leg_id, kind, amount, note="", realized=None) -> None:
+    def cash(self, trade_id, leg_id, kind, amount, note="", realized=None, venue=None) -> None:
         self.entries.append(
             {
                 "trade_id": trade_id,

@@ -85,6 +85,7 @@ async def settle(ledger: Ledger, results: ResultSource) -> dict[str, int]:
                     "settlement_payout",
                     payout,
                     f"{key[0]} {key[1]} {key[2]} x{qty} settled {values[key]:.4f}",
+                    venue=key[0],
                 )
         ledger.set_status(
             t["trade_id"],

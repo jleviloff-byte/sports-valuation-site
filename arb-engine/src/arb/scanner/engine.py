@@ -491,6 +491,10 @@ class Scanner:
                 opp.max_profitable_payout = c.result.max_profitable_payout
                 opp.best_profit = c.result.best_profit
                 opp.status = c.status
+                st = m.start_time.astimezone(UTC) + timedelta(hours=3)  # game end, roughly
+                opp.settle_at = st.replace(tzinfo=None)
+                opp.days_to_settle = max((st - datetime.now(UTC)).total_seconds() / 86400, 1 / 24)
+                opp.annualized = c.result.net_edge * 365 / opp.days_to_settle
                 saved.append(opp)
             for opp in s.scalars(select(Opportunity).where(Opportunity.active)):
                 if opp.key not in seen:

@@ -50,6 +50,13 @@ class Opportunity(Base):
     involves_sportsbook: Mapped[bool] = mapped_column(Boolean, default=False)
     data_source: Mapped[str] = mapped_column(String, default="live")
     scans: Mapped[int] = mapped_column(Integer, default=1)
+    # economics (all-markets build): settlement, annualized return vs hurdle, capital by venue
+    settle_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    days_to_settle: Mapped[float | None] = mapped_column(Float, nullable=True)
+    annualized: Mapped[float | None] = mapped_column(Float, nullable=True)
+    hurdle: Mapped[float | None] = mapped_column(Float, nullable=True)
+    beats_hurdle: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    capital: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     @property
     def persisted_s(self) -> float:

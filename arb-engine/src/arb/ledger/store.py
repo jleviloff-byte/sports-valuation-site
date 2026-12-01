@@ -57,7 +57,7 @@ CREATE INDEX IF NOT EXISTS ix_legs_trade ON legs (trade_id);
 CREATE TABLE IF NOT EXISTS ledger_entries (
   entry_id INTEGER PRIMARY KEY, trade_id TEXT NOT NULL, leg_id TEXT,
   kind TEXT NOT NULL CHECK (kind IN {ENTRY_KINDS}), amount REAL NOT NULL, realized REAL,
-  note TEXT, ts TEXT NOT NULL);
+  note TEXT, ts TEXT NOT NULL, venue TEXT);
 CREATE INDEX IF NOT EXISTS ix_entries_trade ON ledger_entries (trade_id);
 CREATE TABLE IF NOT EXISTS settlements (
   row_id INTEGER PRIMARY KEY, trade_id TEXT NOT NULL, venue TEXT NOT NULL,
@@ -101,6 +101,9 @@ class Ledger:
         self.con = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
         self.con.row_factory = sqlite3.Row
         self.con.executescript(SCHEMA)
+        cols = {r["name"] for r in self.q("PRAGMA table_info(ledger_entries)")}
+        if "venue" not in cols:  # ledgers created before per-venue cash tracking
+            self.con.execute("ALTER TABLE ledger_entries ADD COLUMN venue TEXT")
         for t in APPEND_ONLY:
             for op in ("UPDATE", "DELETE"):
                 self.con.execute(
@@ -233,7 +236,11 @@ class Ledger:
         amount: float,
         note: str = "",
         realized: float | None = None,
+        venue: str | None = None,
     ) -> None:
+        if venue is None and leg_id:
+            r = self.q("SELECT venue FROM legs WHERE leg_id=? LIMIT 1", (leg_id,))
+            venue = r[0]["venue"] if r else None
         self._ins(
             "ledger_entries",
             trade_id=trade_id,
@@ -243,7 +250,43 @@ class Ledger:
             realized=realized,
             note=note,
             ts=_ts(),
+            venue=venue,
         )
+
+    # ----- pre-funded cash per venue (money cannot move between venues mid-trade) -----
+    def set_funding(self, venue: str, amount: float) -> None:
+        if self.funding().get(venue) != float(amount):
+            self._ins(
+                "account", key=f"venue_funding:{venue}", value=str(float(amount)), recorded_at=_ts()
+            )
+
+    def funding(self) -> dict[str, float]:
+        out: dict[str, float] = {}
+        for r in self.q(
+            "SELECT key, value FROM account WHERE key LIKE 'venue_funding:%' ORDER BY row_id"
+        ):
+            out[r["key"].split(":", 1)[1]] = float(r["value"])
+        return out
+
+    def venue_cash(self) -> dict[str, float]:
+        """Funding plus every cash movement recorded on that venue."""
+        out = dict(self.funding())
+        for r in self.q(
+            "SELECT venue, coalesce(sum(amount),0) s FROM ledger_entries "
+            "WHERE venue IS NOT NULL GROUP BY venue"
+        ):
+            out[r["venue"]] = round(out.get(r["venue"], 0.0) + float(r["s"]), 6)
+        return out
+
+    def resting_by_venue(self) -> dict[str, float]:
+        out: dict[str, float] = {}
+        for t in self.open_makers():
+            mk = t["meta"].get("maker") or {}
+            v = mk.get("venue")
+            if v:
+                left = max(0, int(t["meta"].get("size", 0)) - int(t["meta"].get("filled", 0)))
+                out[v] = out.get(v, 0.0) + left * float(mk.get("limit_price", 0))
+        return out
 
     def current_trades(self, where: str = "1=1", args: tuple = ()) -> list[dict[str, Any]]:
         rows = self.q(

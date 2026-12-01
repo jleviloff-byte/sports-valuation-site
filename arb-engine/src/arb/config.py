@@ -48,6 +48,15 @@ class Settings:
         default_factory=lambda: Path(os.getenv("ARB_LEDGER", str(ROOT / "data" / "ledger.db")))
     )
     paper_bankroll: float = field(default_factory=lambda: _f("PAPER_BANKROLL", 10_000.0))
+
+    def venue_funding(self, venues=("kalshi", "polymarket_us")) -> dict[str, float]:
+        """Pre-funded paper cash per venue: PAPER_CASH_<VENUE>, else an equal split."""
+        out = {}
+        for v in venues:
+            env = os.getenv(f"PAPER_CASH_{v.upper()}")
+            out[v] = float(env) if env else round(self.paper_bankroll / len(venues), 2)
+        return out
+
     fixtures_dir: Path = ROOT / "fixtures"
     live_confirmed_file: Path = ROOT / "LIVE_CONFIRMED"
     kill_switch_file: Path = ROOT / "KILL_SWITCH"
