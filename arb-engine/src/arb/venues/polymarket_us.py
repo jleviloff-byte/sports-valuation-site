@@ -264,6 +264,17 @@ class PolymarketUSConnector(TradingConnector):
             )
         return out
 
+    async def get_result(self, market_id: str) -> dict[str, Any] | None:
+        """GET /v1/markets/{slug}/settlement -> {"settlement": <long/YES value>}; 404 until set."""
+        if self.using_fixtures:
+            return None
+        d = await self._get(f"/v1/markets/{market_id}/settlement")
+        if not d or d.get("settlement") in (None, ""):
+            return None
+        v = _f(d.get("settlement"))
+        res = "yes" if v >= 1.0 else ("no" if v <= 0.0 else "scalar")
+        return {"yes_value": v, "result": res, "settled_at": None}
+
     # ---------- trading (code path tested on mocks only) ----------
     def _auth(self, method: str, path: str) -> dict[str, str]:
         if self.signer is None:

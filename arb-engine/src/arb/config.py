@@ -44,6 +44,10 @@ class Settings:
     db_path: Path = field(
         default_factory=lambda: Path(os.getenv("ARB_DB", str(ROOT / "data" / "arb.db")))
     )
+    ledger_path: Path = field(
+        default_factory=lambda: Path(os.getenv("ARB_LEDGER", str(ROOT / "data" / "ledger.db")))
+    )
+    paper_bankroll: float = field(default_factory=lambda: _f("PAPER_BANKROLL", 10_000.0))
     fixtures_dir: Path = ROOT / "fixtures"
     live_confirmed_file: Path = ROOT / "LIVE_CONFIRMED"
     kill_switch_file: Path = ROOT / "KILL_SWITCH"
@@ -85,6 +89,7 @@ class Settings:
             "max_daily_exposure": self.max_daily_exposure,
             "min_net_edge_pct": self.min_net_edge_pct,
             "state": self.state,
+            "paper_bankroll": self.paper_bankroll,
             "data_source": self.data_source,
             "keys_present": {
                 "odds_api": bool(self.odds_api_key),

@@ -17,6 +17,7 @@ def setup(tmp_path):
     s.kill_switch_file = tmp_path / "KILL"
     s.live_confirmed_file = tmp_path / "LIVE"
     s.max_stake_per_arb, s.max_daily_exposure, s.min_net_edge_pct = 100, 1000, 0.5
+    s.ledger_path = tmp_path / "ledger.db"
     db = DB(tmp_path / "t.db")
     return s, db
 

@@ -307,6 +307,24 @@ class KalshiConnector(TradingConnector):
             )
         return out
 
+    async def get_result(self, market_id: str) -> dict[str, Any] | None:
+        """Settlement of one market, or None while unsettled. yes_value is $ per YES contract."""
+        if self.using_fixtures:
+            return None
+        d = (await self._get(f"/markets/{market_id}") or {}).get("market") or {}
+        if d.get("status") not in {"finalized", "settled"}:
+            return None
+        res = (d.get("result") or "").lower()
+        if res == "yes":
+            v = 1.0
+        elif res == "no":
+            v = 0.0
+        elif d.get("settlement_value_dollars") not in (None, ""):
+            v = _f(d.get("settlement_value_dollars"))  # fair price / tie settlement
+        else:
+            return None
+        return {"yes_value": v, "result": res or "scalar", "settled_at": d.get("settlement_ts")}
+
     async def get_trades(self, market_id: str, since: datetime) -> list[dict[str, Any]]:
         """Public trade prints, normalized for the paper maker-fill rule.
 

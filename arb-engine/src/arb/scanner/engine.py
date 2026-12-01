@@ -15,7 +15,6 @@ from sqlalchemy import select
 
 from arb.config import Settings
 from arb.execution.broker import Broker, PaperBroker
-from arb.execution.recorder import MemoryRecorder
 from arb.execution.strategies import (
     ExecPlan,
     ExLeg,
@@ -24,6 +23,8 @@ from arb.execution.strategies import (
     start_maker,
     taker_taker,
 )
+from arb.ledger.jobs import mark_to_market, settle
+from arb.ledger.store import Ledger
 from arb.matching.events import EventMatch, match_events
 from arb.matching.rules import RULES_MISMATCH, compare_rules
 from arb.math.arb import Leg, LegKind, find_arb
@@ -100,7 +101,13 @@ class Scanner:
             if hasattr(conn, "fees"):
                 conn.fees = self.fees
         self._books: dict[tuple[str, str], BinaryBook] = {}
-        self.rec = recorder or MemoryRecorder()
+        self.rec = (
+            recorder
+            if recorder is not None
+            else Ledger(settings.ledger_path, settings.paper_bankroll)
+        )
+        self.cycles = 0
+        self.settle_every = 5
         self.risk.exposure_fn = self.rec.exposure_24h
         self.broker: Broker = self._make_broker()
         self.last_stats: dict[str, Any] = {}
@@ -121,6 +128,12 @@ class Scanner:
         except Exception as e:  # noqa: BLE001
             log.warning("%s trades failed: %s", venue, type(e).__name__)
             return []
+
+    async def get_result(self, venue: str, market_id: str) -> dict | None:
+        conn = self.c.get(venue)
+        if conn is None or not hasattr(conn, "get_result"):
+            return None
+        return await conn.get_result(market_id)
 
     def _make_broker(self) -> Broker:
         mode = self.risk.effective_mode()
@@ -604,7 +617,8 @@ class Scanner:
                 contracts,
                 [],
                 data_source=self.data_source,
-                meta=self._meta(cm, gross, edge, key),
+                meta=self._meta(cm, gross, edge, key)
+                | {"venue_pair": "+".join(sorted({rm.venue, rt.venue}))},
             )
             await start_maker(
                 plan,
@@ -639,6 +653,16 @@ class Scanner:
         if not self.risk.killed:
             stats.update(await self.act(cands))
             stats["maker_updates"] = await poll_makers(self.broker, self.rec)
+        if isinstance(self.rec, Ledger):
+            stats["marks"] = await mark_to_market(self.rec, self, self.fees)
+            if self.cycles % self.settle_every == 0:
+                stats["settlement"] = await settle(self.rec, self)
+            stats["paper_account"] = {
+                k: v
+                for k, v in self.rec.summary().items()
+                if k in {"cash", "equity_bid", "realized_pnl", "open_trades"}
+            }
+        self.cycles += 1
         stats["data_source"] = self.data_source
         stats["mode"] = mode_label(self.broker.mode)
         return stats

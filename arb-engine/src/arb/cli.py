@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 import sys
+from pathlib import Path
 
 from arb import safety
 from arb.config import Settings
@@ -50,6 +51,8 @@ async def _scan(args) -> None:
         s.data_source = "fixtures"
     if args.paper:
         s.trading_mode = "paper"
+    if args.ledger:
+        s.ledger_path = Path(args.ledger)
     db = DB(args.db or s.db_path)
     risk = RiskManager(s, db)
     mode = risk.effective_mode()
@@ -87,6 +90,23 @@ async def _kill() -> None:
     print(f"Kill switch engaged. cancel-all sent to {n} venue(s). Remove with: arb kill --release")
 
 
+async def _settle() -> None:
+    from arb.ledger.jobs import settle
+    from arb.ledger.store import Ledger
+    from arb.scanner.engine import Scanner
+
+    s = Settings()
+    conns = build_connectors(s, venues=["kalshi", "polymarket_us"])
+    ledger = Ledger(s.ledger_path, s.paper_bankroll)
+    sc = Scanner(conns, s, DB(s.db_path), recorder=ledger, execute=False)
+    try:
+        print(json.dumps(await settle(ledger, sc)))
+        print(json.dumps(ledger.summary(), indent=2))
+    finally:
+        for c in conns.values():
+            await c.aclose()
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="arb")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -101,11 +121,13 @@ def main(argv: list[str] | None = None) -> None:
     sc.add_argument("--duration", type=float, default=None, help="seconds, for --loop")
     sc.add_argument("--venues", nargs="*", default=None)
     sc.add_argument("--db", default=None)
+    sc.add_argument("--ledger", default=None, help="ledger path (default data/ledger.db)")
     k = sub.add_parser("kill", help="engage kill switch and cancel all open orders")
     k.add_argument("--release", action="store_true")
     d = sub.add_parser("dashboard", help="local dashboard on 127.0.0.1")
     d.add_argument("--port", type=int, default=8765)
     sub.add_parser("status", help="print config and gating (no secrets)")
+    sub.add_parser("settle", help="settle open paper positions whose markets have resolved")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -123,6 +145,8 @@ def main(argv: list[str] | None = None) -> None:
         from arb.dashboard.app import serve
 
         serve(port=args.port)
+    elif args.cmd == "settle":
+        asyncio.run(_settle())
     elif args.cmd == "status":
         s = Settings()
         r = RiskManager(s, DB(s.db_path))
