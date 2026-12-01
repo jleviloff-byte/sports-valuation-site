@@ -78,6 +78,42 @@ Other commands: `arb status` (config and gating, no secrets), `arb kill` (engage
 
 The ledger lives at `data/ledger.db` (set `ARB_LEDGER` to move it). It is append-only: nothing is updated or deleted. To start a fresh paper account, point `ARB_LEDGER` at a new file. `PAPER_BANKROLL` sets the starting cash (default 10000).
 
+## All markets (prediction-market arbitrage beyond sports)
+
+Paper only. Kalshi and Polymarket US are traded on paper; PredictIt and ForecastEx are read-only data sources (docs/research/ALL_MARKETS.md).
+
+Everything in one process: universe refresh every 30 minutes, prices for matched pairs and Strategy C candidates every 90 seconds, matching after each refresh, strategies A/B/C, the in-play sports scan, and the dashboard:
+
+```bash
+.venv/bin/arb run-all --paper --dashboard
+```
+
+Step by step instead:
+
+```bash
+.venv/bin/arb universe
+```
+
+```bash
+.venv/bin/arb match
+```
+
+Then open http://127.0.0.1:8765/review (with `arb dashboard` or `arb run-all --dashboard` running). Each candidate pair shows both venues' rules side by side with a field-by-field diff (resolution source, deadline, point-in-time vs window, time zone, YES condition, ties, cancellations, delays, ambiguous outcomes) and a class: EXACT, EQUIVALENT, MISMATCH or UNSURE. Strategies A and B trade a pair only after you approve it, and only EXACT or EQUIVALENT pairs can be approved. Decisions are saved; a pair comes back only if a venue changes its rules text, or if an opportunity on it shows a net edge above 10% (treated as a likely mismatch). Set `ANTHROPIC_API_KEY` and `pip install -e ".[llm]"` to have Claude classify pairs as well.
+
+Strategy C (single venue) buys every outcome of a set the rules confirm is exhaustive, when the YES asks sum below $1 or the NO asks below n - 1, after fees. Sets showing an edge above 10% are held on /review for you to confirm.
+
+Every opportunity is ranked by annualized return and must beat the hurdle: `HURDLE_RATE` if set, else the higher of the 3-month T-bill (FRED) and the venue's interest rate on positions. Paper cash is pre-funded per venue (`PAPER_CASH_KALSHI`, `PAPER_CASH_POLYMARKET_US`); a trade is skipped if a venue cannot fund its legs.
+
+24-hour evidence run and its summary:
+
+```bash
+scripts/evidence_allmarkets.sh 24
+```
+
+```bash
+.venv/bin/python scripts/allmarkets_report.py
+```
+
 ## Getting API keys
 
 Keys go only in `.env` (gitignored). Never paste them anywhere else. Fund each venue directly on its own site; this tool never touches payment data.
