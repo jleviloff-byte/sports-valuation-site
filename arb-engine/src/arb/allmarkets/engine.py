@@ -88,6 +88,7 @@ class AllMarketsEngine:
         self.last: dict[str, Any] = {}
         self.cycles = 0
         self.settle_every = 10
+        self._held: set[tuple[str, object]] = set()
         self.rates = Rates()
         for v, amt in settings.venue_funding(tuple(sorted(TRADABLE))).items():
             ledger.set_funding(v, amt)
@@ -367,9 +368,16 @@ class AllMarketsEngine:
             },
         )
 
-    def _hold(self, o: Opp) -> None:
-        """Edge above 10%: likely a mismatch or a coverage error. Send it to review."""
+    def _hold(self, o: Opp) -> bool:
+        """Edge above 10%: likely a mismatch or a coverage error. Send it to review.
+        Returns True only the first time a pair or set is held."""
         o.ref["status"] = "HELD_EDGE"
+        ref = (
+            ("pair", o.ref.get("pair_id")) if o.strategy == "A" else ("set", o.ref.get("group_id"))
+        )
+        if ref in self._held:
+            return False
+        self._held.add(ref)
         if o.strategy == "A":
             self.match.flag_edge(o.ref["pair_id"], o.net_edge)
         else:
@@ -383,6 +391,7 @@ class AllMarketsEngine:
                     )
                     s.commit()
         log.warning("held for review (edge %.1f%%): %s %s", o.net_edge * 100, o.strategy, o.title)
+        return True
 
     def price(self, opps: list[Opp]) -> list[Opp]:
         """Attach hurdle and annualized return; rank by annualized return, best first."""
@@ -408,9 +417,11 @@ class AllMarketsEngine:
         st = {"trades_A": 0, "trades_C": 0, "held": 0, "below_hurdle": 0, "no_cash": 0}
         for o in opps:
             shadow = str(o.ref.get("status", "")).startswith("SHADOW_")
-            if o.net_edge > EDGE_REVIEW and o.ref.get("classification") not in ("MISMATCH",):
-                self._hold(o)
-                st["held"] += 1
+            if o.net_edge > EDGE_REVIEW and (
+                o.strategy == "C" or o.ref.get("classification") in ("EXACT", "EQUIVALENT")
+            ):
+                if self._hold(o):
+                    st["held"] += 1
                 continue
             if shadow:
                 continue  # not approved: recorded, never traded
