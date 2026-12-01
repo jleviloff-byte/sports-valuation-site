@@ -307,6 +307,38 @@ class KalshiConnector(TradingConnector):
             )
         return out
 
+    async def get_trades(self, market_id: str, since: datetime) -> list[dict[str, Any]]:
+        """Public trade prints, normalized for the paper maker-fill rule.
+
+        taker_side 'yes' = taker bought YES, which fills a resting NO bid, so the seller of
+        NO set the print at no_price. taker_side 'no' fills a resting YES bid at yes_price.
+        """
+        if self.using_fixtures:
+            return []
+        ts = (
+            int(since.replace(tzinfo=UTC).timestamp())
+            if since.tzinfo is None
+            else int(since.timestamp())
+        )
+        data = await self._get(
+            "/markets/trades", params={"ticker": market_id, "min_ts": ts, "limit": 1000}
+        )
+        out = []
+        for t in (data or {}).get("trades", []):
+            taker = t.get("taker_side") or t.get("taker_outcome_side")
+            seller_of = "no" if taker == "yes" else "yes"
+            px = _f(t.get("no_price_dollars" if seller_of == "no" else "yes_price_dollars"))
+            out.append(
+                {
+                    "id": t.get("trade_id", ""),
+                    "ts": t.get("created_time", ""),
+                    "count": _f(t.get("count_fp", t.get("count"))),
+                    "seller_of": seller_of,
+                    "price": round(px, 4),
+                }
+            )
+        return out
+
     # ---------- trading (demo during development) ----------
     def _auth(self, method: str, path: str) -> dict[str, str]:
         if self.signer is None:

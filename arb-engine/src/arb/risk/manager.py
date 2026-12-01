@@ -19,9 +19,10 @@ class RiskError(RuntimeError):
 
 
 class RiskManager:
-    def __init__(self, settings: Settings, db: DB):
+    def __init__(self, settings: Settings, db: DB, exposure_fn=None):
         self.s = settings
         self.db = db
+        self.exposure_fn = exposure_fn  # ledger-backed open exposure; legacy table otherwise
 
     # ----- kill switch -----
     @property
@@ -79,6 +80,8 @@ class RiskManager:
 
     # ----- caps -----
     def daily_exposure(self, mode: str) -> float:
+        if self.exposure_fn is not None:
+            return float(self.exposure_fn(mode))
         since: datetime = now() - timedelta(hours=24)
         with self.db.session() as s:
             total = s.scalar(

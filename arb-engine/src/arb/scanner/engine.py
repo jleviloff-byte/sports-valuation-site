@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from arb.config import Settings
 from arb.execution.broker import Broker, PaperBroker
+from arb.execution.recorder import MemoryRecorder
 from arb.execution.strategies import (
     ExecPlan,
     ExLeg,
@@ -31,7 +32,7 @@ from arb.math.odds import decimal_to_american
 from arb.models import BinaryBook, Market, Quote
 from arb.risk.manager import RiskManager
 from arb.safety import mode_label
-from arb.storage.db import DB, BetSlip, Opportunity, PaperTrade, ReviewItem, ScanSample, now
+from arb.storage.db import DB, BetSlip, Opportunity, ReviewItem, ScanSample, now
 from arb.venues.base import TradingConnector, VenueConnector
 
 log = logging.getLogger(__name__)
@@ -86,6 +87,7 @@ class Scanner:
         fees: FeeRegistry | None = None,
         budget: float | None = None,
         execute: bool = True,
+        recorder=None,
     ):
         self.c = connectors
         self.s = settings
@@ -98,6 +100,8 @@ class Scanner:
             if hasattr(conn, "fees"):
                 conn.fees = self.fees
         self._books: dict[tuple[str, str], BinaryBook] = {}
+        self.rec = recorder or MemoryRecorder()
+        self.risk.exposure_fn = self.rec.exposure_24h
         self.broker: Broker = self._make_broker()
         self.last_stats: dict[str, Any] = {}
 
@@ -108,14 +112,24 @@ class Scanner:
         self._books[(venue, market_id)] = book
         return book
 
+    async def get_trades(self, venue: str, market_id: str, since) -> list[dict]:
+        conn = self.c.get(venue)
+        if conn is None or not hasattr(conn, "get_trades"):
+            return []  # Polymarket US has no public trade feed
+        try:
+            return await conn.get_trades(market_id, since)
+        except Exception as e:  # noqa: BLE001
+            log.warning("%s trades failed: %s", venue, type(e).__name__)
+            return []
+
     def _make_broker(self) -> Broker:
         mode = self.risk.effective_mode()
         if mode == "paper":
-            return PaperBroker(self, self.fees)
+            return PaperBroker(self, self.fees, trades=self)
         from arb.execution.broker import ConnectorBroker
 
         trading = {k: v for k, v in self.c.items() if isinstance(v, TradingConnector)}
-        return ConnectorBroker(mode, trading, paper=PaperBroker(self, self.fees))
+        return ConnectorBroker(mode, trading, paper=PaperBroker(self, self.fees, trades=self))
 
     @property
     def data_source(self) -> str:
@@ -465,8 +479,27 @@ class Scanner:
                 )
             )
         return ExecPlan(
-            c.key, contracts, legs, expected_profit=ev.min_profit, data_source=self.data_source
+            c.key,
+            contracts,
+            legs,
+            expected_profit=ev.min_profit,
+            data_source=self.data_source,
+            meta=self._meta(c.cm, c.result.gross_edge, c.result.net_edge, c.key),
         )
+
+    def _meta(self, cm: CanonMarket, gross: float, net: float, key: str) -> dict:
+        with self.db.session() as s:
+            first = s.scalar(select(Opportunity.first_seen).where(Opportunity.key == key))
+        m = cm.match
+        return {
+            "sport": m.league,
+            "game": f"{m.away} @ {m.home}",
+            "match_id": m.match_id,
+            "edge_gross": round(gross, 6),
+            "edge_net": round(net, 6),
+            "detected_at": (first or now()).isoformat(),
+            "data_source": self.data_source,
+        }
 
     @staticmethod
     def _walked(r: QuoteRef, contracts: int):
@@ -489,11 +522,11 @@ class Scanner:
                 continue
             if not self.execute or c.status != "OK":
                 continue
-            if self._already(PaperTrade, c.key, strategy="A"):
+            if self.rec.has_trade(c.key, "A"):
                 continue
             plan = self.plan_for(c)
             if plan and plan.contracts > 0:
-                await taker_taker(plan, self.broker, self.risk, self.db)
+                await taker_taker(plan, self.broker, self.risk, self.rec)
                 stats["trades_A"] += 1
         if self.execute:
             stats["makers_B"] += await self.maker_scan()
@@ -506,15 +539,7 @@ class Scanner:
         `max_new` new orders per cycle; stops when the exposure caps would be breached.
         """
         min_edge = self.s.min_net_edge_pct / 100.0
-        with self.db.session() as s:
-            resting = list(
-                s.scalars(
-                    select(PaperTrade).where(
-                        PaperTrade.strategy == "B", PaperTrade.status == "resting"
-                    )
-                )
-            )
-        busy = {t.notes.split("|")[-1] for t in resting}
+        busy = {t["meta"].get("game_id") for t in self.rec.open_makers()}
         found = []
         for cm in getattr(self, "_last_cms", []):
             if cm.mtype != "winner" or not cm.match.auto_ok or cm.match.match_id in busy:
@@ -573,19 +598,22 @@ class Scanner:
                 f"B|{cm.match.match_id}|{rm.venue}:{rm.side}:{oa}|"
                 f"{rt.venue}:{rt.side}:{ob}".encode()
             ).hexdigest()[:16]
-            plan = ExecPlan(key, contracts, [], data_source=self.data_source)
-            t = await start_maker(
+            gross = 1.0 / (p + ta) - 1.0
+            plan = ExecPlan(
+                key,
+                contracts,
+                [],
+                data_source=self.data_source,
+                meta=self._meta(cm, gross, edge, key),
+            )
+            await start_maker(
                 plan,
                 ExLeg(rm.venue, rm.exchange_market_id, rm.side, p, label=oa),
                 ExLeg(rt.venue, rt.exchange_market_id, rt.side, ta, label=ob),
                 self.broker,
                 self.risk,
-                self.db,
+                self.rec,
             )
-            with self.db.session() as s:
-                t = s.merge(t)
-                t.notes = f"{t.notes}; target edge {edge:.2%}|{cm.match.match_id}"
-                s.commit()
             used.add(cm.match.match_id)
             started += 1
         return started
@@ -610,8 +638,7 @@ class Scanner:
         stats["arbs_net"] = sum(1 for c in cands if c.result.is_arb)
         if not self.risk.killed:
             stats.update(await self.act(cands))
-            if isinstance(self.broker, PaperBroker):
-                stats["maker_updates"] = await poll_makers(self, self.broker, self.db, self.fees)
+            stats["maker_updates"] = await poll_makers(self.broker, self.rec)
         stats["data_source"] = self.data_source
         stats["mode"] = mode_label(self.broker.mode)
         return stats
