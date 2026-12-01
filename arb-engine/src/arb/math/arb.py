@@ -220,7 +220,7 @@ def max_profitable_size(
         mp = ev.min_profit
         if mp > best_profit:
             best_p, best_profit = ev.payout_target, mp
-        if mp > 0:
+        if mp > 0.005:
             max_ok = ev.payout_target
         n += step
     return best_p, best_profit, max_ok
@@ -240,7 +240,7 @@ def find_arb(legs: list[Leg], budget: float = 100.0, scan_depth: bool = True) ->
     best_p = best_profit = max_ok = 0.0
     if scan_depth and g_edge > 0:
         best_p, best_profit, max_ok = max_profitable_size(legs)
-    is_arb = ev.feasible and ev.min_profit > 0
+    is_arb = ev.feasible and ev.min_profit > 0.005  # at least half a cent, beats float noise
     return ArbResult(
         is_arb=is_arb,
         gross_edge=g_edge,
