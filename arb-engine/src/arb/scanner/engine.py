@@ -38,6 +38,7 @@ from arb.venues.base import TradingConnector, VenueConnector
 
 log = logging.getLogger(__name__)
 EXCHANGES = {"kalshi", "polymarket_us"}
+MIN_GROSS = 1e-6  # a sum of exactly 1.00 can come out as +1e-16 in floats; that is not an edge
 
 
 @dataclass
@@ -320,7 +321,7 @@ class Scanner:
         out = []
         refreshed: dict[tuple[str, str], BinaryBook] = {}
         for c in cands:
-            if c.result.gross_edge <= 0:
+            if c.result.gross_edge <= MIN_GROSS:
                 out.append(c)
                 continue
             new_refs = []
@@ -363,7 +364,7 @@ class Scanner:
         seen, saved = set(), []
         with self.db.session() as s:
             for c in cands:
-                if c.result.gross_edge <= 0:
+                if c.result.gross_edge <= MIN_GROSS:
                     continue
                 seen.add(c.key)
                 ev = c.result.evaluation

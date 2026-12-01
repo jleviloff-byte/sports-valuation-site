@@ -1,0 +1,1631 @@
+{
+ "summary": {
+  "kalshi_maker_orders": 202,
+  "tickers": 16,
+  "kalshi_prints_fetched": 1487,
+  "orders_with_trade_through": 0,
+  "orders_with_any_print_at_price": 0,
+  "orders_with_any_matching_print": 0,
+  "orders_without_any_seller_print_in_window": 179,
+  "closest_seller_print_gap_cents_median": 3.0,
+  "closest_seller_print_gap_cents_min": 1.0
+ },
+ "orders": [
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T15:25:25.781720+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01UTEPCOLO-UTEP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T15:25:25.845266+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T15:25:25.907827+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T15:25:25.969803+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T15:25:26.037130+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UMBCARMY-UMBC",
+   "side": "no",
+   "price": 0.54,
+   "placed": "2026-12-01T15:26:18.735551+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T15:26:18.813116+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T15:29:13.827902+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T15:32:04.881530+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01UTEPCOLO-UTEP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T15:32:04.945908+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T15:32:05.022519+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T15:32:05.090426+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UMBCARMY-UMBC",
+   "side": "no",
+   "price": 0.55,
+   "placed": "2026-12-01T15:33:15.431027+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T15:33:15.497596+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02NYKMIL-NYK",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T15:34:27.367162+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01UTEPCOLO-UTEP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T15:39:01.576578+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T15:39:01.640309+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T15:39:01.706412+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T15:39:01.770614+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UMBCARMY-UMBC",
+   "side": "no",
+   "price": 0.55,
+   "placed": "2026-12-01T15:39:52.329049+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T15:39:52.404026+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02NYKMIL-NYK",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T15:41:54.880235+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UMBCARMY-UMBC",
+   "side": "no",
+   "price": 0.55,
+   "placed": "2026-12-01T15:46:40.244123+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01UTEPCOLO-UTEP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T15:46:40.313865+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T15:46:40.380877+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T15:46:40.450114+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T15:46:40.516646+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T15:48:24.820785+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UMBCARMY-UMBC",
+   "side": "no",
+   "price": 0.54,
+   "placed": "2026-12-01T15:54:13.434063+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01UTEPCOLO-UTEP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T15:54:13.502246+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T15:54:13.573658+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T15:54:13.639220+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T15:54:13.704605+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T15:55:34.749141+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.21,
+   "placed": "2026-12-01T15:55:34.974085+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01UTEPCOLO-UTEP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T16:01:31.050906+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:01:31.113528+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:01:31.176983+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:01:31.262084+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01SCARNCST-SCAR",
+   "side": "no",
+   "price": 0.74,
+   "placed": "2026-12-01T16:01:31.327148+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:02:52.313152+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:02:52.381484+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.21,
+   "placed": "2026-12-01T16:04:14.604157+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:05:35.944543+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01UTEPCOLO-UTEP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T16:08:26.193869+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:08:26.260056+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:08:26.322282+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:08:26.403503+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:10:21.658819+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:10:21.717332+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:13:20.338287+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01SCARNCST-SCAR",
+   "side": "no",
+   "price": 0.74,
+   "placed": "2026-12-01T16:13:20.512773+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.21,
+   "placed": "2026-12-01T16:13:20.573799+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01UTEPCOLO-UTEP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T16:16:22.744675+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:16:22.804529+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:16:22.863166+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:16:22.926003+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:17:43.483552+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:17:43.541717+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:21:07.426205+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01USIUWGA-UWGA",
+   "side": "yes",
+   "price": 0.74,
+   "placed": "2026-12-01T16:21:07.667249+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:24:31.827805+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:24:32.532896+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:24:32.600627+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:24:32.674757+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:24:32.742480+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01SCARNCST-SCAR",
+   "side": "no",
+   "price": 0.74,
+   "placed": "2026-12-01T16:26:44.845750+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:28:06.820601+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:32:26.162768+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:32:26.223577+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:32:26.924122+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:32:26.985459+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:34:04.600031+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02NYKMIL-NYK",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:35:05.342572+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02SACPHX-SAC",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T16:37:15.895963+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:37:15.962151+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T16:38:53.759192+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:38:53.826308+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:40:15.621351+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02BUFFWMU-WMU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:40:15.691438+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:40:15.765149+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:41:25.476088+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:41:36.307360+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02SACPHX-SAC",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T16:44:04.603911+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T16:46:06.523640+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:46:06.627843+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:47:40.611794+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:47:40.671463+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:49:36.804575+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:49:47.697931+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01USIUWGA-UWGA",
+   "side": "yes",
+   "price": 0.92,
+   "placed": "2026-12-01T16:51:02.601467+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:54:20.139131+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:54:20.202594+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T16:54:20.269621+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:54:20.331041+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02BUFFWMU-WMU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T16:57:02.796465+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T16:57:02.867832+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T16:57:02.982665+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:01:56.496326+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:01:56.562251+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T17:01:56.630037+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:01:57.373722+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:04:53.555517+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:04:53.679222+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02MINNMSU-MSU",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:06:03.634871+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:08:56.771643+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:08:56.831046+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T17:08:56.891310+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:08:56.952834+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:08:57.016989+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:11:41.504038+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:11:41.620216+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:15:58.249332+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:15:58.309585+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T17:15:58.375869+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:15:58.442018+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:15:58.567426+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:18:29.796523+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02MINNMSU-MSU",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:18:29.860566+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:18:30.006994+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02BUFFWMU-WMU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:20:50.291503+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:23:45.978664+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:23:46.051192+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:23:46.123021+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T17:23:46.196260+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:23:46.264245+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:25:23.296862+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02MINNMSU-MSU",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:25:23.361592+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:25:34.184774+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:26:34.830236+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:30:58.242867+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:30:58.307622+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:30:58.375994+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T17:30:58.442169+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:30:58.510816+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:32:21.172559+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02MINNMSU-MSU",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:32:21.235644+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:32:21.351577+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:33:40.287695+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:37:52.571317+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:37:52.637655+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:37:53.358755+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T17:37:53.421331+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:37:53.484352+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:39:03.252602+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02MINNMSU-MSU",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:39:03.319180+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:39:14.588572+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:40:38.312765+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:44:33.741800+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:44:33.807394+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:44:33.868432+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T17:44:33.926977+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:44:33.991833+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:45:33.561465+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02MINNMSU-MSU",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:45:33.627210+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:45:35.803241+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:47:49.158763+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:51:54.089446+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:51:54.154413+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:51:54.219448+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T17:51:54.284240+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:51:54.349283+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:53:01.920474+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:53:02.036887+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:54:24.292841+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02MINNMSU-MSU",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:55:39.791730+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:58:17.042433+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:58:17.110528+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T17:58:17.183530+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T17:58:17.254494+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:58:17.327979+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T17:59:26.873912+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T17:59:26.988027+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T18:00:36.420626+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02MINNMSU-MSU",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T18:01:44.127843+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T18:05:14.594774+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T18:05:14.675091+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T18:05:14.751905+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T18:05:14.831518+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T18:05:14.915681+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02BUFFWMU-WMU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T18:06:14.027949+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T18:06:14.093301+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T18:06:14.206472+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T18:07:13.714709+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02MINNMSU-MSU",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T18:08:14.242026+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T18:11:44.108735+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T18:11:44.175378+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T18:11:44.244014+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T18:11:44.306461+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02BUFFWMU-WMU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T18:12:43.617013+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T18:12:43.681735+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T18:12:43.745482+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T18:12:54.533386+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T18:14:12.357789+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNHLGAME-26DEC01VANWSH-WSH",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T18:19:12.373854+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BELWKU-WKU",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T18:19:12.442230+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02SAMUAB-UAB",
+   "side": "no",
+   "price": 0.2,
+   "placed": "2026-12-01T18:19:12.508197+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNBAGAME-26DEC02LALNOP-NOP",
+   "side": "yes",
+   "price": 0.2,
+   "placed": "2026-12-01T18:19:12.579411+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BCUGA-UGA",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T18:19:12.648522+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC01BUFOR-FOR",
+   "side": "yes",
+   "price": 0.75,
+   "placed": "2026-12-01T18:20:32.577769+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02LMDDAY-LMD",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T18:20:32.692511+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  },
+  {
+   "ticker": "KXNCAAMBGAME-26DEC02UWFLUSF-UWFL",
+   "side": "no",
+   "price": 0.92,
+   "placed": "2026-12-01T18:20:32.816009+00:00",
+   "through_qty": 0.0,
+   "at_price_qty": 0.0
+  }
+ ]
+}
