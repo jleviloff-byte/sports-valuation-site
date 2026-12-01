@@ -136,6 +136,18 @@ async def _kill() -> None:
     print(f"Kill switch engaged. cancel-all sent to {n} venue(s). Remove with: arb kill --release")
 
 
+async def _universe(args) -> None:
+    from arb.universe.service import VENUES, UniverseService
+
+    s = Settings()
+    svc = UniverseService(DB(args.db or s.db_path), args.venues or VENUES)
+    try:
+        for row in await svc.refresh():
+            print(json.dumps(row))
+    finally:
+        await svc.aclose()
+
+
 async def _settle() -> None:
     from arb.ledger.jobs import settle
     from arb.ledger.store import Ledger
@@ -195,6 +207,9 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("--port", type=int, default=8765)
     sub.add_parser("status", help="print config and gating (no secrets)")
     sub.add_parser("settle", help="settle open paper positions whose markets have resolved")
+    u = sub.add_parser("universe", help="pull every open market on every venue into the DB")
+    u.add_argument("--venues", nargs="*", default=None)
+    u.add_argument("--db", default=None)
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -217,6 +232,8 @@ def main(argv: list[str] | None = None) -> None:
         from arb.dashboard.app import serve
 
         serve(port=args.port)
+    elif args.cmd == "universe":
+        asyncio.run(_universe(args))
     elif args.cmd == "settle":
         asyncio.run(_settle())
     elif args.cmd == "status":

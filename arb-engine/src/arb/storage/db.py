@@ -6,7 +6,17 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, create_engine, select
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    Integer,
+    String,
+    UniqueConstraint,
+    create_engine,
+    select,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 
@@ -142,6 +152,71 @@ class ScanCycle(Base):
     kalshi_requests: Mapped[int] = mapped_column(Integer, default=0)
     kalshi_429: Mapped[int] = mapped_column(Integer, default=0)
     window_min: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class UniverseMarket(Base):
+    """Latest state of every open market on every venue (refreshed every 30 minutes;
+    prices for watched markets refreshed every 1-2 minutes)."""
+
+    __tablename__ = "universe_markets"
+    __table_args__ = (UniqueConstraint("venue", "market_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    venue: Mapped[str] = mapped_column(String, index=True)
+    market_id: Mapped[str] = mapped_column(String)
+    event_id: Mapped[str] = mapped_column(String, index=True)
+    category: Mapped[str] = mapped_column(String, index=True)
+    title: Mapped[str] = mapped_column(String, default="")
+    outcome: Mapped[str] = mapped_column(String, default="")
+    rules_text: Mapped[str] = mapped_column(String, default="")
+    resolution_source: Mapped[str] = mapped_column(String, default="")
+    close_time: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    expected_settle: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    url: Mapped[str] = mapped_column(String, default="")
+    yes_bid: Mapped[float | None] = mapped_column(Float, nullable=True)
+    yes_ask: Mapped[float | None] = mapped_column(Float, nullable=True)
+    no_bid: Mapped[float | None] = mapped_column(Float, nullable=True)
+    no_ask: Mapped[float | None] = mapped_column(Float, nullable=True)
+    yes_ask_size: Mapped[float | None] = mapped_column(Float, nullable=True)
+    price_ts: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String, default="open", index=True)
+    extra: Mapped[dict] = mapped_column(JSON, default=dict)
+    seen_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class UniverseGroup(Base):
+    """An outcome set (one event). coverage: EXHAUSTIVE / NOT_EXHAUSTIVE / UNSURE."""
+
+    __tablename__ = "universe_groups"
+    __table_args__ = (UniqueConstraint("venue", "event_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    venue: Mapped[str] = mapped_column(String, index=True)
+    event_id: Mapped[str] = mapped_column(String)
+    category: Mapped[str] = mapped_column(String, index=True)
+    title: Mapped[str] = mapped_column(String, default="")
+    market_ids: Mapped[list] = mapped_column(JSON, default=list)
+    mutually_exclusive: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    coverage: Mapped[str] = mapped_column(String, default="UNSURE", index=True)
+    coverage_reason: Mapped[str] = mapped_column(String, default="")
+    close_time: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    expected_settle: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String, default="open", index=True)
+    seen_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class UniverseRefresh(Base):
+    """One row per venue per refresh or price poll: size, time taken, requests and 429s."""
+
+    __tablename__ = "universe_refreshes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+    kind: Mapped[str] = mapped_column(String)  # universe | prices
+    venue: Mapped[str] = mapped_column(String)
+    markets: Mapped[int] = mapped_column(Integer, default=0)
+    groups: Mapped[int] = mapped_column(Integer, default=0)
+    seconds: Mapped[float] = mapped_column(Float, default=0.0)
+    requests: Mapped[int] = mapped_column(Integer, default=0)
+    http_429: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str] = mapped_column(String, default="")
 
 
 class AuditLog(Base):
