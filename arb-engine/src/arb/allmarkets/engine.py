@@ -233,6 +233,7 @@ class AllMarketsEngine:
                             "pair_id": p.id,
                             "classification": p.classification,
                             "pair_status": p.status,
+                            "edge_cleared": bool(p.edge_cleared),
                             "status": "OK" if approved else f"SHADOW_{p.classification}",
                             "fresh": self._fresh(legs),
                         },
@@ -267,7 +268,12 @@ class AllMarketsEngine:
                         payout,
                         ev,
                         gross(legs, payout),
-                        {"group_id": g.id, "side": side, "n": n},
+                        {
+                            "group_id": g.id,
+                            "side": side,
+                            "n": n,
+                            "edge_cleared": g.review_status == "approved",
+                        },
                     )
                 )
                 stats["C"] += 1
@@ -417,8 +423,10 @@ class AllMarketsEngine:
         st = {"trades_A": 0, "trades_C": 0, "held": 0, "below_hurdle": 0, "no_cash": 0}
         for o in opps:
             shadow = str(o.ref.get("status", "")).startswith("SHADOW_")
-            if o.net_edge > EDGE_REVIEW and (
-                o.strategy == "C" or o.ref.get("classification") in ("EXACT", "EQUIVALENT")
+            if (
+                o.net_edge > EDGE_REVIEW
+                and not o.ref.get("edge_cleared")
+                and (o.strategy == "C" or o.ref.get("classification") in ("EXACT", "EQUIVALENT"))
             ):
                 if self._hold(o):
                     st["held"] += 1

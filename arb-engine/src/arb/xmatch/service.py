@@ -174,8 +174,10 @@ class MatchService:
             r.status = "approved" if approve else "rejected"
             r.decided_at = now()
             r.decision_note = note
-            if approve:
-                r.edge_flag = ""  # approving again clears an edge > 10% hold
+            if approve and r.edge_flag:
+                r.edge_cleared = True  # Josh checked the big edge and approved anyway
+                r.decision_note = (note or "") + f" (approved after: {r.edge_flag})"
+                r.edge_flag = ""
             s.commit()
 
     def flag_edge(self, pair_id: int, edge: float) -> None:
@@ -185,6 +187,7 @@ class MatchService:
             if r is None:
                 return
             r.edge_flag = f"edge {edge:.1%} seen at {now():%Y-%m-%d %H:%M} UTC"
+            r.edge_cleared = False
             r.status = "pending"
             r.decision_note = "sent back to review: edge above 10% suggests a mismatch"
             s.commit()

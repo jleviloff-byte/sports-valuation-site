@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
+from sqlalchemy import case, select
 
 from arb import safety
 from arb.config import Settings
@@ -51,6 +51,18 @@ TEMPLATES.env.filters.update(
 )
 
 
+_RATES = None
+
+
+def _rates_view() -> dict:
+    global _RATES
+    from arb.allmarkets.economics import Rates
+
+    if _RATES is None:
+        _RATES = Rates()
+    return _RATES.describe()
+
+
 def _csv(text: str, name: str) -> Response:
     return Response(
         text,
@@ -74,8 +86,19 @@ def create_app(
 
     def context(request: Request) -> dict:
         with database.session() as ses:
+            # active first, then the best annualized return (shadow rows included, labeled)
             opps = list(
-                ses.scalars(select(Opportunity).order_by(Opportunity.last_seen.desc()).limit(300))
+                ses.scalars(
+                    select(Opportunity)
+                    .order_by(
+                        Opportunity.active.desc(),
+                        # matched pairs and same-venue sets before unmatched shadows
+                        case((Opportunity.match_class.in_(["MISMATCH", "UNSURE"]), 1), else_=0),
+                        Opportunity.annualized.desc().nulls_last(),
+                        Opportunity.last_seen.desc(),
+                    )
+                    .limit(400)
+                )
             )
             slips = list(
                 ses.scalars(
@@ -105,6 +128,9 @@ def create_app(
             "stats": v["stats"],
             "health": views.scan_health(database),
             "review_pending": views.pending_pairs(database),
+            "capital": views.capital_view(led),
+            "filters": views.opp_filters(opps),
+            "rates": _rates_view(),
             "cum_svg": charts.cumulative_svg(v["cum"]),
             "scatter_svg": charts.scatter_svg(v["scatter"]),
             "fixtures": fixtures,
@@ -192,8 +218,23 @@ def create_app(
                 },
                 "mode": risk.mode_label(),
                 "llm": llm.available(),
+                "held_sets": views.held_sets(database),
             },
         )
+
+    @app.post("/sets/{group_id}/{action}")
+    def set_action(group_id: int, action: str):
+        from arb.storage.db import UniverseGroup
+
+        if action in {"approve", "keep"}:
+            with database.session() as ses:
+                g = ses.get(UniverseGroup, group_id)
+                if g is not None:
+                    g.review_status = "approved" if action == "approve" else "held"
+                    g.review_note = (g.review_note or "") + f" | {action} by reviewer"
+                    ses.commit()
+            database.audit("set_" + action, {"group_id": group_id})
+        return RedirectResponse("/review#sets", status_code=303)
 
     @app.post("/pairs/{pair_id}/{action}")
     def pair_action(pair_id: int, action: str):

@@ -19,6 +19,7 @@
   <div class="tile"><span>Realized P&amp;L</span><b class="{{ s.realized_pnl|sign }}">{{ s.realized_pnl|smoney }}</b><span>closed trades</span></div>
   <div class="tile"><span>Unrealized (bid / mid)</span><b class="{{ s.unrealized_pnl_bid|sign }}">{{ s.unrealized_pnl_bid|smoney }}</b><span>mid {{ s.unrealized_pnl_mid|smoney }}{% if s.unmarked_open_trades %} · {{ s.unmarked_open_trades }} unmarked{% endif %}</span></div>
   <div class="tile"><span>Fees paid</span><b>{{ s.fees_paid|money }}</b><span>unwind P&amp;L {{ s.unwind_pnl|smoney }}</span></div>
+  <div class="tile"><span>Venues settled differently</span><b class="{{ 'neg' if capital.disagree else '' }}">{{ capital.disagree }}</b><span>of {{ capital.settled_cross }} settled cross-venue trades</span></div>
   <div class="tile"><span>Net P&amp;L (bid)</span><b class="{{ s.net_pnl_bid|sign }}">{{ s.net_pnl_bid|smoney }}</b><span>mid {{ s.net_pnl_mid|smoney }}</span></div>
 </div>
 
@@ -31,16 +32,25 @@
 </div>
 
 <nav class="tabs">
-  <a href="#blotter" data-tab="blotter">Blotter</a><a href="#pnl" data-tab="pnl">P&amp;L ledger</a><a href="#charts" data-tab="charts">Charts</a><a href="#stats" data-tab="stats">Stats</a><a href="#opps" data-tab="opps">Opportunities</a><a href="#manual" data-tab="manual">Bet slips &amp; review</a><a href="#config" data-tab="config">Config</a><a href="/review">Match review{% if review_pending %} ({{ review_pending }}){% endif %}</a>
+  <a href="#blotter" data-tab="blotter">Blotter</a><a href="#pnl" data-tab="pnl">P&amp;L ledger</a><a href="#charts" data-tab="charts">Charts</a><a href="#stats" data-tab="stats">Stats</a><a href="#opps" data-tab="opps">Opportunities</a><a href="#capital" data-tab="capital">Capital</a><a href="#manual" data-tab="manual">Bet slips &amp; review</a><a href="#config" data-tab="config">Config</a><a href="/review">Match review{% if review_pending %} ({{ review_pending }}){% endif %}</a>
 </nav>
+
+<div class="bar filters" id="filters">
+  <label>category <select data-f="category"><option value="">all</option>{% for x in filters.category %}<option>{{ x }}</option>{% endfor %}</select></label>
+  <label>venues <select data-f="pair"><option value="">all</option>{% for x in filters.pair %}<option>{{ x }}</option>{% endfor %}</select></label>
+  <label>strategy <select data-f="strategy"><option value="">all</option>{% for x in filters.strategy %}<option>{{ x }}</option>{% endfor %}</select></label>
+  <label><input type="checkbox" data-f="hurdle"> show below hurdle</label>
+  <label><input type="checkbox" data-f="unmatched"> show unmatched shadows (MISMATCH / UNSURE pairs)</label>
+  <span class="muted">filters apply to the blotter and opportunities</span>
+</div>
 
 <div class="tab" id="tab-blotter"><section>
 <h2>Blotter <span class="muted">(click a row for legs, book snapshots and unwinds; headers sort)</span> · <a class="btn" href="/export/blotter.csv">blotter CSV</a> · <a class="btn" href="/export/ledger_entries.csv">ledger CSV</a> · <a class="btn" href="/export/legs.csv">legs CSV</a></h2>
-<table class="sortable" id="t-blotter">
+<table class="sortable filterable" id="t-blotter">
 <thead><tr><th>Detected (UTC)</th><th>Sport</th><th>Game</th><th>Strat</th><th>Venues</th><th class="num">Edge gross</th><th class="num">Edge net</th><th class="num">Size</th><th>Leg fills</th><th class="num">Fees</th><th class="num">Realized</th><th class="num">Unreal. bid</th><th>Status</th></tr></thead>
 <tbody>
 {% for r in rows %}
-<tr class="trow" data-tid="{{ r.trade_id }}">
+<tr class="trow" data-tid="{{ r.trade_id }}" data-category="{{ r.category or r.sport }}" data-pair="{{ r.venue_pair }}" data-strategy="{{ r.strategy }}" data-hurdle="ok">
 <td class="nw">{{ r.detected_at[5:19]|replace('T',' ') }}</td><td>{{ r.sport }}</td><td>{{ r.game }}</td><td>{{ r.strategy }}</td><td>{{ r.venue_pair }}</td>
 <td class="num">{{ r.edge_gross|pct }}</td><td class="num">{{ r.edge_net|pct }}</td><td class="num">{{ r.intended_size }}</td>
 <td class="nw">{% for c in r.leg_cols %}{{ c.venue }} {{ c.side }} <b>{{ c.filled }}/{{ c.ordered }}</b>{% if c.avg %} @{{ '%.2f'|format(c.avg) }}{% endif %}{% if 'maker' in c.roles %} <span class="muted">maker (simulated, conservative)</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}<span class="muted">no orders</span>{% endfor %}</td>
@@ -121,21 +131,46 @@
 </div></div>
 
 <div class="tab" id="tab-opps"><section>
-<h2>Opportunities <span class="muted">(faded rows have disappeared)</span></h2>
-<table class="sortable" id="t-opps">
-<thead><tr><th>Last seen (UTC)</th><th>League</th><th>Event</th><th>Market</th><th>Venues</th><th>Legs</th><th class="num">Gross %</th><th class="num">Net %</th><th class="num">Max profitable $</th><th class="num">Best profit $</th><th class="num">Persisted s</th><th>Status</th></tr></thead>
+<h2>Opportunities <span class="muted">(ranked by annualized return; hurdle = max(T-bill {{ '%.2f'|format(rates.tbill*100) }}% [{{ rates.tbill_source }}], venue interest){% if rates.hurdle_override %}, overridden to {{ '%.2f'|format(rates.hurdle_override*100) }}%{% endif %}. SHADOW rows are pairs not approved in review: recorded, never traded. Faded rows have disappeared.)</span></h2>
+<table class="sortable filterable" id="t-opps">
+<thead><tr><th>Last seen</th><th>Strategy</th><th>Category</th><th>Event</th><th>Venues</th><th>Match</th><th>Legs</th><th class="num">Gross %</th><th class="num">Net %</th><th class="num">Days</th><th class="num">Annualized %</th><th class="num">Hurdle %</th><th>Capital by venue</th><th class="num">Best profit $</th><th class="num">Persisted s</th><th>Status</th></tr></thead>
 <tbody>
-{% for o in opps %}<tr class="{{ '' if o.active else 'inactive' }}">
-<td class="nw">{{ o.last_seen.strftime('%m-%d %H:%M:%S') }}</td><td>{{ o.league }}</td><td>{{ o.event_title }}</td>
-<td>{{ o.market_type }}{% if o.line is not none %} {{ '%+g'|format(o.line) }}{% endif %}</td><td>{{ o.venue_pair }}</td>
-<td>{% for l in o.legs %}{{ l.venue }} {{ l.side }} {{ l.outcome }} @ {{ l.decimal }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+{% for o in opps %}<tr class="{{ '' if o.active else 'inactive' }}" data-category="{{ o.league }}" data-pair="{{ o.venue_pair }}" data-strategy="{{ o.market_type }}" data-hurdle="{{ 'below' if o.beats_hurdle is sameas false else 'ok' }}" data-unmatched="{{ '1' if o.match_class in ['MISMATCH', 'UNSURE'] else '0' }}">
+<td class="nw">{{ o.last_seen.strftime('%m-%d %H:%M') }}</td><td>{{ o.market_type }}</td><td>{{ o.league }}</td><td>{{ o.event_title[:80] }}</td><td>{{ o.venue_pair }}</td>
+<td>{{ o.match_class or '' }}{% if o.review_status %}<br><span class="muted">{{ o.review_status }}</span>{% endif %}</td>
+<td>{% for l in o.legs[:6] %}{{ l.venue }} {{ l.side }} {{ (l.outcome or '')[:24] }} @ {{ l.ask if l.ask is defined else l.decimal }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% if o.legs|length > 6 %}<br><span class="muted">+{{ o.legs|length - 6 }} more legs</span>{% endif %}</td>
 <td class="num">{{ '%.2f'|format(o.gross_edge*100) }}</td>
 <td class="num {{ 'pos' if o.net_edge>0 else 'neg' }}">{{ '%.2f'|format(o.net_edge*100) }}</td>
-<td class="num">{{ '%.0f'|format(o.max_profitable_payout) }}</td><td class="num">{{ '%.2f'|format(o.best_profit) }}</td>
+<td class="num">{{ '%.1f'|format(o.days_to_settle) if o.days_to_settle is not none else '' }}</td>
+<td class="num {{ 'pos' if o.beats_hurdle else ('neg' if o.beats_hurdle is sameas false else '') }}">{% if o.annualized is none %}{% elif o.annualized > 10 %}&gt;1,000{% else %}{{ '%.1f'|format(o.annualized*100) }}{% endif %}</td>
+<td class="num">{{ '%.2f'|format(o.hurdle*100) if o.hurdle is not none else '' }}</td>
+<td class="nw">{% if o.capital %}{% for v, c in o.capital.items() %}{{ v }} ${{ '%.0f'|format(c) }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% endif %}</td>
+<td class="num">{{ '%.2f'|format(o.best_profit) }}</td>
 <td class="num">{{ '%.0f'|format(o.persisted_s) }}</td><td>{{ o.status }}</td></tr>
-{% else %}<tr><td colspan="12" class="muted">None yet.</td></tr>{% endfor %}
+{% else %}<tr><td colspan="16" class="muted">None yet.</td></tr>{% endfor %}
 </tbody></table>
 </section></div>
+
+<div class="tab" id="tab-capital">
+<div class="grid">
+<section><h2>Pre-funded cash by venue <span class="muted">(money cannot move between venues mid-trade)</span></h2>
+<table><thead><tr><th>Venue</th><th class="num">Funded</th><th class="num">Cash now</th><th class="num">Locked in positions</th><th class="num">Resting maker quotes</th><th class="num">Free</th></tr></thead><tbody>
+{% for v in capital.venues %}<tr><td>{{ v.venue }}</td><td class="num">{{ v.funded|money }}</td><td class="num">{{ v.cash|money }}</td><td class="num">{{ v.locked|money }}</td><td class="num">{{ v.resting|money }}</td><td class="num {{ 'neg' if v.free < 0 else '' }}">{{ v.free|money }}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">No venue funding recorded yet. Start <code>arb run-all</code>.</td></tr>{% endfor %}
+</tbody></table></section>
+<section><h2>Capital locked by settlement month</h2>
+<table><thead><tr><th>Month</th>{% for v in capital.venues %}<th class="num">{{ v.venue }}</th>{% endfor %}<th class="num">Total</th></tr></thead><tbody>
+{% for m in capital.months %}<tr><td>{{ m.month }}</td>{% for v in capital.venues %}<td class="num">{{ m.by_venue.get(v.venue, 0)|money }}</td>{% endfor %}<td class="num">{{ m.total|money }}</td></tr>
+{% else %}<tr><td colspan="{{ capital.venues|length + 2 }}" class="muted">No open positions.</td></tr>{% endfor %}
+</tbody></table></section>
+<section><h2>Settlement agreement</h2>
+<table><tbody>
+<tr><td>Settled trades</td><td class="num">{{ capital.settled_all }}</td></tr>
+<tr><td>Settled cross-venue trades</td><td class="num">{{ capital.settled_cross }}</td></tr>
+<tr><td><b>Venues settled the same event differently</b></td><td class="num {{ 'neg' if capital.disagree else '' }}"><b>{{ capital.disagree }}</b></td></tr>
+<tr><td colspan="2" class="muted">A hedged cross-venue pair should pay exactly $1.00 per pair. Any other total means the two venues resolved the same event differently; the trade notes say how.</td></tr>
+</tbody></table></section>
+</div></div>
 
 <div class="tab" id="tab-manual"><div class="grid">
 <section>

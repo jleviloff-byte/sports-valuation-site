@@ -30,6 +30,12 @@ form.f{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px
   <label><input type="checkbox" name="tradable" value="1" {{ 'checked' if f.tradable }}> tradable only</label>
   <button>filter</button> <span class="muted">{{ total }} match{{ '' if total==1 else 'es' }}, showing {{ rows|length }}</span>
 </form>
+{% if held_sets %}<section id="sets"><h2>Outcome sets held for review (Strategy C)</h2>
+<p class="muted">These sets showed an edge above 10%, which usually means the listed outcomes do not cover every possibility. Approve only if the rules guarantee exactly one listed outcome wins.</p>
+{% for g in held_sets %}<div class="side" style="margin-bottom:12px"><div><h3>{{ g.venue }}: {{ g.title }}</h3><div class="muted">{{ g.category }} · {{ g.reason }} · {{ g.note }}</div>
+<table><thead><tr><th>Outcome</th><th class="num">YES ask</th><th class="num">NO ask</th></tr></thead><tbody>{% for o, y, n in g.outcomes %}<tr><td>{{ o }}</td><td class="num">{{ y if y is not none else 'n/a' }}</td><td class="num">{{ n if n is not none else 'n/a' }}</td></tr>{% endfor %}</tbody></table>
+<form method="post" action="/sets/{{ g.id }}/approve"><button>approve: outcomes cover everything</button></form> <form method="post" action="/sets/{{ g.id }}/keep"><button>keep held</button></form></div>
+<div class="rules">{{ g.rules }}</div></div>{% endfor %}</section>{% endif %}
 {% for r in rows %}
 <section id="p{{ r.id }}">
   <div class="bar"><span class="cls {{ r.classification }}">{{ r.classification }}</span>

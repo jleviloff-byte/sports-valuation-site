@@ -14,6 +14,19 @@
 (() => {
   const content = document.getElementById('content'), tip = document.getElementById('tip');
   const open = new Set(); let tab = location.hash.slice(1) || 'blotter'; let paused = false; const sorts = {};
+  const flt = {category: '', pair: '', strategy: '', hurdle: false, unmatched: false};
+  function filterRows() {
+    content.querySelectorAll('select[data-f]').forEach(el => { el.value = flt[el.dataset.f]; });
+    content.querySelectorAll('input[type=checkbox][data-f]').forEach(el => { el.checked = flt[el.dataset.f]; });
+    content.querySelectorAll('table.filterable tbody tr').forEach(tr => {
+      if (tr.classList.contains('detail')) return;
+      const d = tr.dataset; if (d.category === undefined) return;
+      const show = (!flt.category || d.category === flt.category) && (!flt.pair || d.pair === flt.pair) && (!flt.strategy || d.strategy === flt.strategy) && (flt.hurdle || d.hurdle !== 'below') && (flt.unmatched || d.unmatched !== '1');
+      tr.style.display = show ? '' : 'none';
+      const nx = tr.nextElementSibling; if (nx && nx.classList.contains('detail') && !show) nx.classList.remove('open');
+    });
+  }
+  content.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.f; if (!f) return; flt[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; filterRows(); });
   function apply() {
     tip.style.display = 'none';
     content.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + tab));
@@ -21,6 +34,7 @@
     open.forEach(id => { const d = content.querySelector(`tr.detail[data-tid="${CSS.escape(id)}"]`); if (d) d.classList.add('open'); });
     Object.entries(sorts).forEach(([tid, [i, asc]]) => { const t = document.getElementById(tid); if (t) sortTable(t, i, asc); });
     const p = content.querySelector('#pause'); if (p) p.textContent = paused ? 'resume refresh' : 'pause refresh';
+    filterRows();
   }
   function sortTable(table, i, asc) {
     const tb = table.tBodies[0]; const rows = [...tb.rows].filter(r => !r.classList.contains('detail'));

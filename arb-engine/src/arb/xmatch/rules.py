@@ -153,6 +153,25 @@ def _norm_tz(tz: str | None) -> str | None:
     return t
 
 
+def _numbers_in(text: str) -> list[float]:
+    nums = []
+    bare = DATE_RE.sub(" ", f" {text} ")
+    bare = re.sub(TIME_RE, " ", bare, flags=re.I)
+    bare = re.sub(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b", " ", bare)
+    for m in re.finditer(NUM, bare, re.I):
+        raw = m.group(1)
+        if re.fullmatch(r"20\d\d", raw.replace(",", "")):  # a year, not a threshold
+            continue
+        unit = m.group(2)
+        try:
+            v = num_value(raw, unit)
+        except ValueError:
+            continue
+        if unit or "$" in m.group(0) or "," in raw or "." in raw or v >= 10:
+            nums.append(round(v, 6))
+    return sorted(set(nums))[:8]
+
+
 def extract(rules: str, source_field: str = "", title: str = "") -> RulesFacts:
     text = f" {title} . {rules} "
     low = text.lower()
@@ -213,22 +232,9 @@ def extract(rules: str, source_field: str = "", title: str = "") -> RulesFacts:
         if m:
             f.comparator = op
             break
-    nums = []
-    bare = DATE_RE.sub(" ", text)
-    bare = re.sub(TIME_RE, " ", bare, flags=re.I)
-    bare = re.sub(r"\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b", " ", bare)
-    for m in re.finditer(NUM, bare, re.I):
-        raw = m.group(1)
-        if re.fullmatch(r"20\d\d", raw.replace(",", "")):  # a year, not a threshold
-            continue
-        unit = m.group(2)
-        try:
-            v = num_value(raw, unit)
-        except ValueError:
-            continue
-        if unit or "$" in m.group(0) or "," in raw or "." in raw or v >= 10:
-            nums.append(round(v, 6))
-    f.thresholds = sorted(set(nums))[:8]
+    # Thresholds come from the market's own title and outcome when they state numbers
+    # (e.g. "$73 to $73.99"); the rules text often carries unrelated numbers ("trimmed 20%").
+    f.thresholds = _numbers_in(title) or _numbers_in(rules)
     sentences = re.split(r"(?<=[.!?])\s+", rules)
     for k, pat in CLAUSES.items():
         hit = next((s.strip() for s in sentences if re.search(pat, s, re.I)), None)
@@ -301,8 +307,8 @@ def _kind_status(a: str | None, b: str | None) -> str:
 
 def _yes_status(a: RulesFacts, b: RulesFacts) -> str:
     ta, tb = set(a.thresholds), set(b.thresholds)
-    if ta and tb and not (ta & tb):
-        return "different"
+    if ta and tb and ta != tb:
+        return "different"  # e.g. "$73 to $73.99" vs "$73 to $73.2499": different ranges
     if a.comparator and b.comparator:
         if a.comparator == b.comparator:
             return "same"

@@ -267,6 +267,7 @@ class PairReview(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     decision_note: Mapped[str] = mapped_column(String, default="")
     edge_flag: Mapped[str] = mapped_column(String, default="")  # set when edge > 10% seen
+    edge_cleared: Mapped[bool | None] = mapped_column(Boolean, default=False)  # re-approved
     active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
 
 

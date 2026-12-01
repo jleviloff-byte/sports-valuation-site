@@ -45,6 +45,15 @@ def test_rules_diff_classes():
     assert _cls("Yes if it happens.", "Resolves Yes if so.")[0] == UNSURE
 
 
+def test_different_ranges_are_a_mismatch():
+    rules = "Resolves Yes if SOL is in the range at 5:00 PM ET on Dec 1, 2026 per CF Benchmarks."
+    a = extract(rules, "", "SOL Price Range $73 to $73.99")
+    b = extract(rules, "", "SOL Price Range $73 to 73.2499")
+    assert classify(diff(a, b))[0] == MISMATCH
+    same = extract(rules, "", "SOL price $73 to $73.99")
+    assert classify(diff(a, same))[0] in {EXACT, EQUIVALENT}
+
+
 def test_ambiguity_clause_shows_in_diff():
     f = extract("If no data is available at the expiration time, the market resolves to No.")
     assert "ambiguous" in f.clauses

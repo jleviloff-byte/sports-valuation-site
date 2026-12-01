@@ -397,3 +397,106 @@ def pair_queue(db: DB, status, cls, category, pair, tradable, limit):
     for k in ("pending", "approved", "rejected"):
         counts.setdefault(k, 0)
     return rows, total, counts, sorted(cats), pairs
+
+
+def capital_view(ledger: Ledger) -> dict[str, Any]:
+    """Pre-funded cash per venue, capital locked in open positions by venue and by settlement
+    month, and the cross-venue settlement agreement count."""
+    funding = ledger.funding()
+    cash = ledger.venue_cash()
+    resting = ledger.resting_by_venue()
+    open_ids = [t["trade_id"] for t in ledger.current_trades(f"t.status IN {OPEN}")]
+    by_venue: dict[str, float] = defaultdict(float)
+    by_month: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    if open_ids:
+        qs = ",".join("?" for _ in open_ids)
+        settle_of = {
+            t["trade_id"]: (t.get("settle_at") or "")[:7] or "unknown"
+            for t in ledger.current_trades(f"t.trade_id IN ({qs})", tuple(open_ids))
+        }
+        for r in ledger.q(
+            f"SELECT trade_id, venue, coalesce(sum(amount),0) s FROM ledger_entries "
+            f"WHERE trade_id IN ({qs}) AND venue IS NOT NULL GROUP BY trade_id, venue",
+            open_ids,
+        ):
+            locked = -float(r["s"])
+            if locked <= 0:
+                continue
+            by_venue[r["venue"]] += locked
+            by_month[settle_of.get(r["trade_id"], "unknown")][r["venue"]] += locked
+    venues = sorted(set(funding) | set(cash) | set(by_venue))
+    rows = [
+        {
+            "venue": v,
+            "funded": funding.get(v, 0.0),
+            "cash": round(cash.get(v, 0.0), 2),
+            "locked": round(by_venue.get(v, 0.0), 2),
+            "resting": round(resting.get(v, 0.0), 2),
+            "free": round(cash.get(v, 0.0) - resting.get(v, 0.0), 2),
+        }
+        for v in venues
+    ]
+    months = [
+        {
+            "month": m,
+            "by_venue": {v: round(d.get(v, 0.0), 2) for v in venues},
+            "total": round(sum(d.values()), 2),
+        }
+        for m, d in sorted(by_month.items())
+    ]
+    s = ledger.q(
+        "SELECT trade_id, max(venues_disagree) d, count(DISTINCT venue) nv FROM settlements "
+        "GROUP BY trade_id"
+    )
+    cross = [r for r in s if r["nv"] > 1]
+    return {
+        "venues": rows,
+        "months": months,
+        "settled_cross": len(cross),
+        "disagree": sum(1 for r in cross if r["d"]),
+        "settled_all": len(s),
+    }
+
+
+def opp_filters(opps) -> dict[str, list[str]]:
+    return {
+        "category": sorted({o.league for o in opps if o.league}),
+        "pair": sorted({o.venue_pair for o in opps if o.venue_pair}),
+        "strategy": sorted({o.market_type for o in opps if o.market_type}),
+    }
+
+
+def held_sets(db: DB) -> list[dict]:
+    """Outcome sets Strategy C will not trade until reviewed (edge above 10%)."""
+    from arb.storage.db import UniverseGroup, UniverseMarket
+
+    with db.session() as s:
+        gs = list(
+            s.scalars(
+                select(UniverseGroup).where(
+                    UniverseGroup.review_status == "held", UniverseGroup.status == "open"
+                )
+            )
+        )
+        out = []
+        for g in gs[:50]:
+            ms = list(
+                s.scalars(
+                    select(UniverseMarket).where(
+                        UniverseMarket.venue == g.venue, UniverseMarket.market_id.in_(g.market_ids)
+                    )
+                )
+            )
+            out.append(
+                {
+                    "id": g.id,
+                    "venue": g.venue,
+                    "title": g.title,
+                    "category": g.category,
+                    "note": g.review_note,
+                    "reason": g.coverage_reason,
+                    "outcomes": [(m.outcome, m.yes_ask, m.no_ask) for m in ms],
+                    "rules": ms[0].rules_text[:1200] if ms else "",
+                }
+            )
+    return out
