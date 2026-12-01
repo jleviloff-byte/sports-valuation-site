@@ -750,7 +750,7 @@ class Scanner:
             stats["maker_updates"] = await poll_makers(self.broker, self.rec)
         if isinstance(self.rec, Ledger):
             stats["marks"] = await mark_to_market(self.rec, self, self.fees)
-            if self.cycles % self.settle_every == 0:
+            if self.settle_every and self.cycles % self.settle_every == 0:
                 stats["settlement"] = await settle(self.rec, self)
             stats["paper_account"] = {
                 k: v

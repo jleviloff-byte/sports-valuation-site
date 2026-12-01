@@ -82,7 +82,9 @@ async def kalshi_series(http: VenueHTTP) -> dict[str, dict]:
     return {s["ticker"]: s for s in d.get("series", [])}
 
 
-def _kalshi_market(ev: dict, m: dict, cat: str, src: str, now: datetime) -> UMarket:
+def _kalshi_market(
+    ev: dict, m: dict, cat: str, src: str, now: datetime, sr_fee: tuple = (None, None)
+) -> UMarket:
     rules = " ".join(x for x in (m.get("rules_primary"), m.get("rules_secondary")) if x)
     return UMarket(
         venue="kalshi",
@@ -109,6 +111,8 @@ def _kalshi_market(ev: dict, m: dict, cat: str, src: str, now: datetime) -> UMar
             "cap_strike": f(m.get("cap_strike")),
             "can_close_early": m.get("can_close_early"),
             "volume_24h": f(m.get("volume_24h_fp")),
+            "fee_type": sr_fee[0],
+            "fee_multiplier": sr_fee[1],
         },
     )
 
@@ -132,7 +136,8 @@ async def kalshi_universe(
             cat = KALSHI_CAT.get(ev.get("category") or sr.get("category", ""), "other")
             srcs = ev.get("settlement_sources") or sr.get("settlement_sources") or []
             src = "; ".join(f"{s.get('name', '')} {s.get('url', '')}".strip() for s in srcs)
-            ms = [_kalshi_market(ev, m, cat, src, now) for m in ev.get("markets", [])]
+            fee = (sr.get("fee_type"), f(sr.get("fee_multiplier")))
+            ms = [_kalshi_market(ev, m, cat, src, now, fee) for m in ev.get("markets", [])]
             markets.extend(ms)
             g = UGroup(
                 venue="kalshi",

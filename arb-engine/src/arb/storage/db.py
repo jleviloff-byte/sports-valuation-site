@@ -201,6 +201,8 @@ class UniverseGroup(Base):
     expected_settle: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     status: Mapped[str] = mapped_column(String, default="open", index=True)
     seen_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    review_status: Mapped[str] = mapped_column(String, default="", index=True)  # held | approved
+    review_note: Mapped[str] = mapped_column(String, default="")
 
 
 class UniverseRefresh(Base):
@@ -274,7 +276,23 @@ class DB:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.engine = create_engine(url, future=True)
         Base.metadata.create_all(self.engine)
+        self._add_missing_columns()
         self.Session = sessionmaker(self.engine, expire_on_commit=False)
+
+    def _add_missing_columns(self) -> None:
+        """create_all() does not alter existing tables: add new nullable columns in place."""
+        from sqlalchemy import inspect, text
+
+        insp = inspect(self.engine)
+        with self.engine.begin() as con:
+            for table in Base.metadata.sorted_tables:
+                if not insp.has_table(table.name):
+                    continue
+                have = {c["name"] for c in insp.get_columns(table.name)}
+                for col in table.columns:
+                    if col.name not in have:
+                        ddl = col.type.compile(self.engine.dialect)
+                        con.execute(text(f'ALTER TABLE {table.name} ADD COLUMN "{col.name}" {ddl}'))
 
     def session(self) -> Session:
         return self.Session()

@@ -29,6 +29,21 @@ def test_coverage_rules():
     assert classify_coverage(_g(True), ms[:2], [])[0] == UNSURE  # no catch-all
     assert classify_coverage(_g(False), ms, [])[0] == NOT_EXHAUSTIVE
     assert classify_coverage(_g(None), ms[:2], [])[0] == UNSURE
+    # "Tie" is not a catch-all: an unlisted nominee could still win
+    assert classify_coverage(_g(True), [_m("A"), _m("B"), _m("Tie")], [])[0] == UNSURE
+    # a deadline question needs a "nobody" outcome as well as "Other"
+    g = UGroup("kalshi", "E", "other", "Which AI is first to hit 1550 before 2027?", [], True)
+    first = [_m("Gemini"), _m("Claude"), _m("Other")]
+    assert classify_coverage(g, first, [])[0] == UNSURE
+    assert classify_coverage(g, [*first, _m("No one before 2027")], [])[0] == EXHAUSTIVE
+    game = UGroup("kalshi", "G", "sports", "Arsenal vs Chelsea", [], True)
+    assert classify_coverage(game, [_m("Arsenal"), _m("Chelsea"), _m("Tie")], [])[0] == EXHAUSTIVE
+    assert classify_coverage(game, [_m("Arsenal"), _m("Chelsea")], [])[0] == EXHAUSTIVE
+    assert classify_coverage(game, [_m("Arsenal"), _m("Tie")], [])[0] != EXHAUSTIVE
+    prop = UGroup("kalshi", "P", "sports", "Arsenal vs Chelsea: Most Corners", [], True)
+    assert classify_coverage(prop, [_m("Arsenal"), _m("Chelsea")], [])[0] != EXHAUSTIVE
+    duel = UGroup("kalshi", "D", "other", "Meta vs OpenAI", [], True)
+    assert classify_coverage(duel, [_m("Meta"), _m("OpenAI")], [])[0] != EXHAUSTIVE
     # ranges that tile the line: <=0.0, 0.1-0.5, 0.6-1.0, >=1.1
     tiles = [
         ("less", None, 0.0),

@@ -121,6 +121,62 @@ async def _run(args) -> None:
             await c.aclose()
 
 
+async def _run_all(args) -> None:
+    """All categories: universe refresh (30 min), price polls (90 s), matching after each
+    refresh, strategies A/B/C, plus the fast in-play sports scan and the dashboard."""
+    import uvicorn
+
+    from arb.allmarkets.engine import AllMarketsEngine
+    from arb.dashboard.app import create_app
+    from arb.ledger.store import Ledger
+    from arb.scanner.engine import Scanner
+    from arb.universe.service import UniverseLoop, UniverseService
+    from arb.xmatch.service import MatchService
+
+    s = Settings()
+    s.trading_mode = "paper"  # all-markets mode is paper only
+    if args.ledger:
+        s.ledger_path = Path(args.ledger)
+    db = DB(args.db or s.db_path)
+    ledger = Ledger(s.ledger_path, s.paper_bankroll)
+    uni = UniverseService(db)
+    match = MatchService(db)
+    eng = AllMarketsEngine(s, db, ledger, uni, match, poll_s=args.poll)
+    loop = UniverseLoop(
+        uni,
+        watch=eng.watch,
+        on_prices=eng.cycle,
+        on_refresh=lambda: match.run(),
+        refresh_s=args.refresh,
+        poll_s=args.poll,
+    )
+    tasks = [asyncio.create_task(loop.run(args.duration))]
+    conns = {}
+    if not args.no_sports:
+        conns = build_connectors(s, venues=["kalshi", "polymarket_us"], live_orders=False)
+        sc = Scanner(conns, s, db, fees=FeeRegistry(state=s.state), recorder=ledger, window_min=60)
+        sc.settle_every = 0  # the all-markets engine settles every position in the ledger
+        tasks.append(asyncio.create_task(sc.loop(args.sports_interval, args.duration)))
+    server = None
+    if args.dashboard:
+        app = create_app(s, db, conns, ledger=Ledger(s.ledger_path, s.paper_bankroll))
+        server = uvicorn.Server(
+            uvicorn.Config(app, host="127.0.0.1", port=args.port, log_level="warning")
+        )
+        tasks.append(asyncio.create_task(server.serve()))
+        print(f"PAPER all-markets engine running. Dashboard: http://127.0.0.1:{args.port}")
+    try:
+        await asyncio.gather(*tasks[: 1 if args.no_sports else 2])
+    finally:
+        if server is not None:
+            server.should_exit = True
+            await asyncio.gather(*tasks[-1:], return_exceptions=True)
+        await eng.aclose()
+        await uni.aclose()
+        for c in conns.values():
+            await c.aclose()
+
+
 async def _kill() -> None:
     s = Settings()
     db = DB(s.db_path)
@@ -201,6 +257,17 @@ def main(argv: list[str] | None = None) -> None:
         help="scan every listed game (default: in progress or starting within 60m)",
     )
     r.add_argument("--ledger", default=None)
+    ra = sub.add_parser("run-all", help="all categories, paper: universe, matching, A/B/C")
+    ra.add_argument("--paper", action="store_true", help="paper (the only mode for this command)")
+    ra.add_argument("--dashboard", action="store_true")
+    ra.add_argument("--port", type=int, default=8765)
+    ra.add_argument("--refresh", type=float, default=1800.0, help="universe refresh, seconds")
+    ra.add_argument("--poll", type=float, default=90.0, help="price poll, seconds")
+    ra.add_argument("--sports-interval", type=float, default=15.0)
+    ra.add_argument("--no-sports", action="store_true", help="skip the in-play sports scan")
+    ra.add_argument("--duration", type=float, default=None)
+    ra.add_argument("--db", default=None)
+    ra.add_argument("--ledger", default=None)
     k = sub.add_parser("kill", help="engage kill switch and cancel all open orders")
     k.add_argument("--release", action="store_true")
     d = sub.add_parser("dashboard", help="local dashboard on 127.0.0.1")
@@ -218,6 +285,11 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.cmd == "scan":
         asyncio.run(_scan(args))
+    elif args.cmd == "run-all":
+        try:
+            asyncio.run(_run_all(args))
+        except KeyboardInterrupt:
+            print("stopped")
     elif args.cmd == "run":
         try:
             asyncio.run(_run(args))

@@ -76,9 +76,21 @@ def f(x: Any) -> float | None:
         return None
 
 
+# "Other"-type: some outcome not listed by name. "None"-type: the event does not happen.
 OTHER_RE = re.compile(
-    r"^\s*(other|others|any other|someone else|anyone else|no one|nobody|none|none of (the )?above|"
-    r"field|the field|another (candidate|team|person|company)|tie|no winner)\b",
+    r"^\s*(other|others|any other|someone else|anyone else|field|the field|"
+    r"another (candidate|team|person|company|model|film|artist|country))\b",
+    re.I,
+)
+NONE_RE = re.compile(
+    r"^\s*(no one|nobody|none|none of (the )?above|no winner|neither|not before|never|no\b)",
+    re.I,
+)
+GAME_RE = re.compile(r"\bvs\.?\b|\bv\.? |\s@\s|\bat\b(?=\s+[A-Z])", re.I)
+TIE_RE = re.compile(r"^\s*(tie|draw)\b", re.I)
+# Questions where "nothing happens by the deadline" is a possible outcome.
+CONDITIONAL_RE = re.compile(
+    r"\bfirst\b|\bbefore\b|\bby (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|the end|20\d\d)",
     re.I,
 )
 
@@ -90,6 +102,10 @@ def _decimals(x: float) -> int:
 
 def is_catch_all(label: str) -> bool:
     return bool(OTHER_RE.search(label or ""))
+
+
+def is_none_outcome(label: str) -> bool:
+    return bool(NONE_RE.search(label or ""))
 
 
 def classify_coverage(
@@ -107,7 +123,23 @@ def classify_coverage(
     if len(markets) < 2:
         return NOT_EXHAUSTIVE, "fewer than 2 outcomes"
     if group.mutually_exclusive and any(is_catch_all(m.outcome) for m in markets):
-        return EXHAUSTIVE, "mutually exclusive with a catch-all outcome"
+        text = f"{group.title} {markets[0].rules_text[:400] if markets else ''}"
+        if CONDITIONAL_RE.search(text) and not any(is_none_outcome(m.outcome) for m in markets):
+            return UNSURE, "has 'Other' but no 'nobody/none' outcome for a deadline question"
+        return EXHAUSTIVE, "mutually exclusive with an 'Other' outcome"
+    title = (group.title or "").strip()
+    if (
+        group.mutually_exclusive
+        and group.category == "sports"
+        and ":" not in title  # "A vs B: Most Rushing Yards" is a prop, not the game winner
+        and GAME_RE.search(title)
+    ):
+        named = [m for m in markets if not TIE_RE.search(m.outcome or "")]
+        ties = len(markets) - len(named)
+        if len(named) == 2 and ties <= 1:
+            return EXHAUSTIVE, "two-sided game: both sides listed" + (" plus a tie" if ties else "")
+    if group.mutually_exclusive and any(is_none_outcome(m.outcome) for m in markets):
+        return UNSURE, "has a 'none' outcome but no 'Other': an unlisted outcome could win"
     if strikes and len(strikes) == len(markets):
         lows = [s for s in strikes if s[0] in {"less", "less_or_equal"}]
         highs = [s for s in strikes if s[0] in {"greater", "greater_or_equal"}]
@@ -125,5 +157,5 @@ def classify_coverage(
                     return EXHAUSTIVE, "numeric ranges tile the line (lower tail to upper tail)"
             return UNSURE, "range set with a gap or overlap"
     if group.mutually_exclusive:
-        return UNSURE, "mutually exclusive but no catch-all outcome: needs review"
+        return UNSURE, "mutually exclusive but no 'Other' outcome: an unlisted outcome could win"
     return UNSURE, "venue does not state whether outcomes are mutually exclusive"

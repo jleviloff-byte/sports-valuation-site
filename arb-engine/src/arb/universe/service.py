@@ -266,12 +266,14 @@ class UniverseLoop:
         svc: UniverseService,
         watch=None,
         on_prices=None,
+        on_refresh=None,
         refresh_s: float = 1800.0,
         poll_s: float = 90.0,
     ):
         self.svc = svc
         self.watch = watch or (lambda: [])
         self.on_prices = on_prices
+        self.on_refresh = on_refresh
         self.refresh_s = refresh_s
         self.poll_s = poll_s
 
@@ -284,6 +286,13 @@ class UniverseLoop:
             if t >= next_refresh:
                 await self.svc.refresh()
                 next_refresh = t + self.refresh_s
+                if self.on_refresh is not None:
+                    try:
+                        r = self.on_refresh()
+                        if asyncio.iscoroutine(r):
+                            await r
+                    except Exception:  # noqa: BLE001
+                        log.exception("on_refresh failed")
             keys = list(self.watch())
             if keys:
                 await self.svc.poll_prices(keys)

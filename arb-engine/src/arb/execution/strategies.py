@@ -175,6 +175,49 @@ async def taker_taker(plan: ExecPlan, broker: Broker, risk: RiskManager, rec: Re
     return tid
 
 
+async def taker_set(
+    plan: ExecPlan, broker: Broker, risk: RiskManager, rec: Recorder, strategy: str = "C"
+) -> str:
+    """Buy `plan.contracts` of every leg (N legs, IOC, thinnest first). Later legs are sized to
+    the complete sets so far; any leg holding more than the final complete-set count is unwound
+    at the bid. Used by Strategy C (all outcomes of one exhaustive set on one venue)."""
+    tid = rec.new_trade(strategy, mode_label(broker.mode), plan)
+    est_cost = sum(leg.limit_price for leg in plan.legs) * plan.contracts
+    try:
+        risk.check_trade(est_cost, broker.mode)
+    except RiskError as e:
+        rec.set_status(tid, "failed", f"blocked by risk: {e}")
+        return tid
+    legs = sorted(plan.legs, key=lambda lg: lg.depth_at_limit)
+    target = plan.contracts
+    filled: list[tuple[ExLeg, int, float]] = []
+    for i, leg in enumerate(legs):
+        o, r = await _send(broker, leg, "buy", target, leg.limit_price, "ioc")
+        lid = rec.record_leg(tid, _leg_row(o, r, "entry", "taker"))
+        f = int(r.get("filled", 0))
+        _book_buy(rec, tid, lid, f, r.get("avg_price", 0.0), r.get("fee", 0.0), f"leg {i + 1}")
+        filled.append((leg, f, r.get("avg_price", 0.0)))
+        target = min(target, f)
+        if target == 0:
+            break
+    sets = min(f for _, f, _ in filled) if len(filled) == len(legs) else 0
+    naked = 0
+    for leg, f, px in filled:
+        naked += await unwind(rec, broker, tid, leg, f - sets, px)
+    if sets == 0 and not any(f for _, f, _ in filled):
+        rec.set_status(tid, "failed", "first leg got no fill; no exposure")
+        return tid
+    status = _final_status(sets, naked)
+    rec.set_status(
+        tid,
+        status,
+        f"{sets} complete sets of {len(legs)} legs; unsold {naked}",
+        hedged_qty=sets,
+        naked_qty=naked,
+    )
+    return tid
+
+
 def _final_status(hedged: int, naked: int) -> str:
     if naked > 0:
         return "open"  # unhedged contracts held to settlement
