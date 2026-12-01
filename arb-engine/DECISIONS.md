@@ -10,3 +10,4 @@ One line each: decision, then why.
 - When any leg is capped (book limit, depth, per-arb cap), every leg scales down together: keeps the position hedged.
 - Gross edge defined as 1/sum(1/d) - 1 (return on outlay), net edge as guaranteed profit / total cost including fees.
 - No `.env` present, so the system runs in fixtures mode by default and shows a banner: no keys were available.
+- IL sportsbook fees modeled per book with stake exemptions (FD $25+, DK $50+ exempt) per research 02; `FeeRegistry(ignore_exemptions=True)` restores the brief's flat $0.50 default for conservative runs.

@@ -73,3 +73,37 @@ class Market(BaseModel):
     rules_key: str = ""  # key into matching.rules registry
     rules_text: str = ""
     closes_at: datetime | None = None
+
+
+class BinaryBook(BaseModel):
+    """Two-sided book for a binary contract. Prices in dollars (0,1), sizes in contracts.
+
+    Many venues publish only bids for YES and NO; asks are derived: YES ask = 1 - NO bid.
+    """
+
+    venue: str
+    market_id: str
+    yes_bids: list[PriceLevel] = Field(default_factory=list)  # descending
+    no_bids: list[PriceLevel] = Field(default_factory=list)  # descending
+    ts: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+    @staticmethod
+    def _invert(levels: list[PriceLevel]) -> list[PriceLevel]:
+        out = [PriceLevel(price=round(1.0 - lv.price, 6), size=lv.size) for lv in levels]
+        return sorted(out, key=lambda x: x.price)
+
+    def asks(self, side: str) -> list[PriceLevel]:
+        """Levels to BUY `side` ('yes'|'no'), ascending price."""
+        return self._invert(self.no_bids if side == "yes" else self.yes_bids)
+
+    def bids(self, side: str) -> list[PriceLevel]:
+        lv = self.yes_bids if side == "yes" else self.no_bids
+        return sorted(lv, key=lambda x: -x.price)
+
+    def best_ask(self, side: str) -> float | None:
+        a = self.asks(side)
+        return a[0].price if a else None
+
+    def best_bid(self, side: str) -> float | None:
+        b = self.bids(side)
+        return b[0].price if b else None

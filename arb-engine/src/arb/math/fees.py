@@ -65,9 +65,17 @@ class FlatPerBetFee(FeeModel):
     """Sportsbook per-wager fee charged to the bettor (Illinois FanDuel/DraftKings style)."""
 
     per_bet: float = 0.0
+    exempt_at_or_above: float | None = None  # straight bets at/above this stake pay no fee
+    only_below: float | None = None  # fee applies only to stakes below this (bet365 style)
 
     def bet_fee(self, stake: float) -> float:
-        return self.per_bet if stake > 0 else 0.0
+        if stake <= 0:
+            return 0.0
+        if self.exempt_at_or_above is not None and stake >= self.exempt_at_or_above:
+            return 0.0
+        if self.only_below is not None and stake >= self.only_below:
+            return 0.0
+        return self.per_bet
 
 
 ZERO = FeeModel(name="zero", version="n/a", source="no fee")
@@ -92,8 +100,20 @@ POLYMARKET_US_V1 = ProbabilityScaledFee(
     maker_rate=0.0,
 )
 
-# Sportsbook per-bet fees by (book, state). Default $0.50 for FanDuel and DraftKings in IL.
+# Sportsbook per-bet fees by (book, state): (fee, exempt_at_or_above, only_below).
+# Source: docs/research/02_sportsbooks.md (checked 2026-12-01). FanDuel $0.50, straight bets of
+# $25+ exempt (fee reinstated 2026-10-07). DraftKings $0.50, singles of $50+ exempt (2025 terms,
+# no 2026 update found). Caesars and Fanatics $0.25. bet365 $0.25 on bets under $10.
+# Odds API keys: williamhill_us = Caesars.
 DEFAULT_IL_BOOK_FEE = 0.50
+IL_BOOK_FEES: dict[str, tuple[float, float | None, float | None]] = {
+    "fanduel": (0.50, 25.0, None),
+    "draftkings": (0.50, 50.0, None),
+    "williamhill_us": (0.25, None, None),
+    "caesars": (0.25, None, None),
+    "fanatics": (0.25, None, None),
+    "bet365": (0.25, None, 10.0),
+}
 
 
 @dataclass
@@ -102,20 +122,22 @@ class FeeRegistry:
     exchange: dict[str, FeeModel] = field(
         default_factory=lambda: {"kalshi": KALSHI_V1, "polymarket_us": POLYMARKET_US_V1}
     )
-    book_fees: dict[tuple[str, str], float] = field(
-        default_factory=lambda: {
-            ("fanduel", "IL"): DEFAULT_IL_BOOK_FEE,
-            ("draftkings", "IL"): DEFAULT_IL_BOOK_FEE,
-        }
+    book_fees: dict[tuple[str, str], tuple[float, float | None, float | None]] = field(
+        default_factory=lambda: {(b, "IL"): v for b, v in IL_BOOK_FEES.items()}
     )
+    ignore_exemptions: bool = False  # True = brief's conservative flat-fee assumption
 
     def for_venue(self, venue: str) -> FeeModel:
         if venue in self.exchange:
             return self.exchange[venue]
-        fee = self.book_fees.get((venue, self.state), 0.0)
+        fee, exempt, below = self.book_fees.get((venue, self.state), (0.0, None, None))
+        if self.ignore_exemptions:
+            exempt = below = None
         return FlatPerBetFee(
             name=venue,
             version="2026-12-01",
             source="docs/research/02_sportsbooks.md",
             per_bet=fee,
+            exempt_at_or_above=exempt,
+            only_below=below,
         )

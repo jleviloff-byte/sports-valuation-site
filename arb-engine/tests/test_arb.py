@@ -120,3 +120,16 @@ def test_property_exchange_pair(pa, pb, budget):
         assert r.net_edge <= r.gross_edge + 1e-9
         ps = [f.payout for f in r.evaluation.fills]
         assert max(ps) == min(ps)  # integer contracts pay exactly equal
+
+
+def test_il_fee_registry_exemptions():
+    from arb.math.fees import FeeRegistry
+
+    reg = FeeRegistry()
+    assert reg.for_venue("fanduel").bet_fee(20) == 0.5
+    assert reg.for_venue("fanduel").bet_fee(25) == 0.0
+    assert reg.for_venue("draftkings").bet_fee(49.99) == 0.5
+    assert reg.for_venue("draftkings").bet_fee(50) == 0.0
+    assert reg.for_venue("betmgm").bet_fee(5) == 0.0
+    assert FeeRegistry(ignore_exemptions=True).for_venue("draftkings").bet_fee(500) == 0.5
+    assert FeeRegistry(state="NY").for_venue("fanduel").bet_fee(5) == 0.0
