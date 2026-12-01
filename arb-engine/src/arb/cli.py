@@ -207,6 +207,8 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("--port", type=int, default=8765)
     sub.add_parser("status", help="print config and gating (no secrets)")
     sub.add_parser("settle", help="settle open paper positions whose markets have resolved")
+    mt = sub.add_parser("match", help="find cross-venue pairs, diff their rules, queue for review")
+    mt.add_argument("--db", default=None)
     u = sub.add_parser("universe", help="pull every open market on every venue into the DB")
     u.add_argument("--venues", nargs="*", default=None)
     u.add_argument("--db", default=None)
@@ -232,6 +234,11 @@ def main(argv: list[str] | None = None) -> None:
         from arb.dashboard.app import serve
 
         serve(port=args.port)
+    elif args.cmd == "match":
+        from arb.xmatch.service import MatchService
+
+        s = Settings()
+        print(json.dumps(MatchService(DB(args.db or s.db_path)).run()))
     elif args.cmd == "universe":
         asyncio.run(_universe(args))
     elif args.cmd == "settle":

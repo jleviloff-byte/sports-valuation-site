@@ -333,3 +333,67 @@ def scan_health(db: DB, last_n: int = 200) -> dict[str, Any]:
         "window_min": rows[0].window_min,
         "since": rows[-1].ts,
     }
+
+
+def pending_pairs(db: DB) -> int:
+    from sqlalchemy import func
+
+    from arb.storage.db import PairReview
+
+    with db.session() as s:
+        return int(
+            s.scalar(
+                select(func.count(PairReview.id)).where(
+                    PairReview.active,
+                    PairReview.status == "pending",
+                    PairReview.tradable,
+                    PairReview.classification.in_(["EXACT", "EQUIVALENT"]),
+                )
+            )
+            or 0
+        )
+
+
+def pair_queue(db: DB, status, cls, category, pair, tradable, limit):
+    from sqlalchemy import func
+
+    from arb.storage.db import PairReview
+
+    with db.session() as s:
+        q = select(PairReview).where(PairReview.active, PairReview.status == status)
+        if cls:
+            q = q.where(PairReview.classification == cls)
+        if category:
+            q = q.where(PairReview.category == category)
+        if pair and "+" in pair:
+            va, vb = pair.split("+", 1)
+            q = q.where(PairReview.venue_a == va, PairReview.venue_b == vb)
+        if tradable:
+            q = q.where(PairReview.tradable)
+        total = s.scalar(select(func.count()).select_from(q.subquery())) or 0
+        order = (
+            PairReview.edge_flag.desc(),
+            PairReview.tradable.desc(),
+            PairReview.classification.in_(["EXACT", "EQUIVALENT"]).desc(),
+            PairReview.score.desc(),
+        )
+        rows = list(s.scalars(q.order_by(*order).limit(min(limit, 200))))
+        counts = dict(
+            s.execute(
+                select(PairReview.status, func.count())
+                .where(PairReview.active)
+                .group_by(PairReview.status)
+            ).all()
+        )
+        cats = [c for (c,) in s.execute(select(PairReview.category).distinct()).all() if c]
+        pairs = sorted(
+            {
+                f"{a}+{b}"
+                for a, b in s.execute(
+                    select(PairReview.venue_a, PairReview.venue_b).distinct()
+                ).all()
+            }
+        )
+    for k in ("pending", "approved", "rejected"):
+        counts.setdefault(k, 0)
+    return rows, total, counts, sorted(cats), pairs

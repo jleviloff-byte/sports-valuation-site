@@ -219,6 +219,46 @@ class UniverseRefresh(Base):
     error: Mapped[str] = mapped_column(String, default="")
 
 
+class PairReview(Base):
+    """A candidate cross-venue pair with its rules diff and classification. Paper trading is
+    allowed only for EXACT/EQUIVALENT pairs that Josh approved; a decision is kept until either
+    side's rules text changes (rules_hash)."""
+
+    __tablename__ = "pair_reviews"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pair_key: Mapped[str] = mapped_column(String, unique=True)
+    created: Mapped[datetime] = mapped_column(DateTime, default=now)
+    updated: Mapped[datetime] = mapped_column(DateTime, default=now)
+    category: Mapped[str] = mapped_column(String, default="", index=True)
+    venue_a: Mapped[str] = mapped_column(String)
+    market_a: Mapped[str] = mapped_column(String)
+    venue_b: Mapped[str] = mapped_column(String)
+    market_b: Mapped[str] = mapped_column(String)
+    title_a: Mapped[str] = mapped_column(String, default="")
+    title_b: Mapped[str] = mapped_column(String, default="")
+    outcome_a: Mapped[str] = mapped_column(String, default="")
+    outcome_b: Mapped[str] = mapped_column(String, default="")
+    rules_a: Mapped[str] = mapped_column(String, default="")
+    rules_b: Mapped[str] = mapped_column(String, default="")
+    source_a: Mapped[str] = mapped_column(String, default="")
+    source_b: Mapped[str] = mapped_column(String, default="")
+    close_a: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    close_b: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    rules_hash: Mapped[str] = mapped_column(String, default="")
+    score: Mapped[float] = mapped_column(Float, default=0.0)
+    classification: Mapped[str] = mapped_column(String, default="UNSURE", index=True)
+    method: Mapped[str] = mapped_column(String, default="rules")  # rules | llm
+    orientation: Mapped[str] = mapped_column(String, default="same")
+    diff: Mapped[dict] = mapped_column(JSON, default=dict)
+    reasons: Mapped[list] = mapped_column(JSON, default=list)
+    tradable: Mapped[bool] = mapped_column(Boolean, default=False)  # both venues tradable
+    status: Mapped[str] = mapped_column(String, default="pending", index=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    decision_note: Mapped[str] = mapped_column(String, default="")
+    edge_flag: Mapped[str] = mapped_column(String, default="")  # set when edge > 10% seen
+    active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+
+
 class AuditLog(Base):
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

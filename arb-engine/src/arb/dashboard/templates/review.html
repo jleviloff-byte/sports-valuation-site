@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Match Review</title>
+{% include "_style.html" %}
+<style>
+.side{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:800px){.side{grid-template-columns:1fr}}
+.rules{white-space:pre-wrap;font-size:12px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:8px}
+.cls{font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid var(--line)}
+.cls.EXACT,.cls.EQUIVALENT{color:var(--ok);border-color:var(--ok)}.cls.MISMATCH{color:var(--bad);border-color:var(--bad)}.cls.UNSURE{color:var(--warn);border-color:var(--warn)}
+td.st-same{color:var(--ok)}td.st-different,td.st-inverse{color:var(--bad);font-weight:600}td.st-missing_one{color:var(--warn)}
+form.f{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}select,input{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+</style>
+</head>
+<body><main>
+<div class="bar">
+  <span class="badge {{ mode }}">{{ mode }}</span><h1>Match review</h1>
+  <span class="pill lock">live trading: LOCKED in code</span>
+  <a class="pill" href="/">back to dashboard</a>
+  <span class="pill">pending {{ counts.pending }} · approved {{ counts.approved }} · rejected {{ counts.rejected }}</span>
+</div>
+<section class="muted">Only pairs classified EXACT or EQUIVALENT on two tradable venues (Kalshi, Polymarket US) can be paper-traded, and only after you approve them here. Decisions are saved; a pair comes back only if either side's rules text changes, or an opportunity on it shows an edge above 10% (treated as a likely mismatch). Classification method: {{ 'LLM (ANTHROPIC_API_KEY set) with rules diff' if llm else 'rules diff only (no ANTHROPIC_API_KEY)' }}.</section>
+<form class="f" method="get" action="/review">
+  <label>status <select name="status">{% for x in ['pending','approved','rejected'] %}<option {{ 'selected' if f.status==x }}>{{ x }}</option>{% endfor %}</select></label>
+  <label>class <select name="cls"><option value="">any</option>{% for x in ['EXACT','EQUIVALENT','UNSURE','MISMATCH'] %}<option {{ 'selected' if f.cls==x }}>{{ x }}</option>{% endfor %}</select></label>
+  <label>category <select name="category"><option value="">any</option>{% for x in categories %}<option {{ 'selected' if f.category==x }}>{{ x }}</option>{% endfor %}</select></label>
+  <label>venues <select name="pair"><option value="">any</option>{% for x in pairs %}<option {{ 'selected' if f.pair==x }}>{{ x }}</option>{% endfor %}</select></label>
+  <label><input type="checkbox" name="tradable" value="1" {{ 'checked' if f.tradable }}> tradable only</label>
+  <button>filter</button> <span class="muted">{{ total }} match{{ '' if total==1 else 'es' }}, showing {{ rows|length }}</span>
+</form>
+{% for r in rows %}
+<section id="p{{ r.id }}">
+  <div class="bar"><span class="cls {{ r.classification }}">{{ r.classification }}</span>
+    <span class="pill">{{ r.category }}</span><span class="pill">{{ r.venue_a }} ↔ {{ r.venue_b }}</span>
+    <span class="pill">similarity {{ '%.2f'|format(r.score) }}</span><span class="pill">orientation {{ r.orientation }}</span>
+    <span class="pill">{{ r.method }}</span>{% if not r.tradable %}<span class="pill">read-only venue</span>{% endif %}
+    {% if r.edge_flag %}<span class="pill unlock">{{ r.edge_flag }}</span>{% endif %}
+    {% if r.decision_note %}<span class="muted">{{ r.decision_note }}</span>{% endif %}
+  </div>
+  <div class="side">
+    <div><h3>{{ r.venue_a }}: {{ r.title_a }}: <i>{{ r.outcome_a }}</i></h3><div class="muted">market {{ r.market_a }} · closes {{ r.close_a or 'n/a' }} · source {{ r.source_a or 'n/a' }}</div><div class="rules">{{ r.rules_a or '(no rules text in the public feed)' }}</div></div>
+    <div><h3>{{ r.venue_b }}: {{ r.title_b }}: <i>{{ r.outcome_b }}</i></h3><div class="muted">market {{ r.market_b }} · closes {{ r.close_b or 'n/a' }} · source {{ r.source_b or 'n/a' }}</div><div class="rules">{{ r.rules_b or '(no rules text in the public feed)' }}</div></div>
+  </div>
+  <h3>Diff</h3>
+  <table><thead><tr><th>Field</th><th>{{ r.venue_a }}</th><th>{{ r.venue_b }}</th><th>Status</th></tr></thead><tbody>
+  {% for k, v in r.diff.items() %}<tr><td>{{ k|replace('_',' ') }}</td><td>{{ v.a if v.a is not none else 'n/a' }}</td><td>{{ v.b if v.b is not none else 'n/a' }}</td><td class="st-{{ v.status }}">{{ v.status|replace('_',' ') }}</td></tr>{% endfor %}
+  </tbody></table>
+  <p class="muted">{{ r.reasons|join(' · ') }}</p>
+  {% if r.status != 'approved' %}<form method="post" action="/pairs/{{ r.id }}/approve"><button {{ 'disabled title="only EXACT or EQUIVALENT pairs can be approved"' if r.classification not in ['EXACT','EQUIVALENT'] }}>approve: same proposition</button></form>{% endif %}
+  {% if r.status != 'rejected' %}<form method="post" action="/pairs/{{ r.id }}/reject"><button>reject</button></form>{% endif %}
+</section>
+{% else %}<section class="muted">Nothing to review with these filters. Run <code>arb universe</code> then <code>arb match</code>.</section>{% endfor %}
+</main></body></html>

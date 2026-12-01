@@ -104,6 +104,7 @@ def create_app(
             "groups": v["groups"],
             "stats": v["stats"],
             "health": views.scan_health(database),
+            "review_pending": views.pending_pairs(database),
             "cum_svg": charts.cumulative_svg(v["cum"]),
             "scatter_svg": charts.scatter_svg(v["scatter"]),
             "fixtures": fixtures,
@@ -157,6 +158,55 @@ def create_app(
                     for o in rows
                 ]
             )
+
+    @app.get("/review", response_class=HTMLResponse)
+    def review_page(
+        request: Request,
+        status: str = "pending",
+        cls: str = "",
+        category: str = "",
+        pair: str = "",
+        tradable: str = "",
+        limit: int = 50,
+    ):
+        from arb.xmatch import llm
+
+        rows, total, counts, cats, pairs = views.pair_queue(
+            database, status, cls, category, pair, bool(tradable), limit
+        )
+        return TEMPLATES.TemplateResponse(
+            request,
+            "review.html",
+            {
+                "rows": rows,
+                "total": total,
+                "counts": counts,
+                "categories": cats,
+                "pairs": pairs,
+                "f": {
+                    "status": status,
+                    "cls": cls,
+                    "category": category,
+                    "pair": pair,
+                    "tradable": bool(tradable),
+                },
+                "mode": risk.mode_label(),
+                "llm": llm.available(),
+            },
+        )
+
+    @app.post("/pairs/{pair_id}/{action}")
+    def pair_action(pair_id: int, action: str):
+        from arb.storage.db import PairReview
+        from arb.xmatch.service import TRADE_CLASSES, MatchService
+
+        with database.session() as ses:
+            r = ses.get(PairReview, pair_id)
+            ok = r is not None and (action == "reject" or r.classification in TRADE_CLASSES)
+        if ok and action in {"approve", "reject"}:
+            MatchService(database, use_llm=False).decide(pair_id, action == "approve")
+            database.audit("pair_" + action, {"pair_id": pair_id})
+        return RedirectResponse(f"/review#p{pair_id}", status_code=303)
 
     @app.post("/kill")
     async def kill():

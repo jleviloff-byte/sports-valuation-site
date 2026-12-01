@@ -4,43 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arb Engine</title>
-<style>
-:root{color-scheme:light;--bg:#f6f6f5;--fg:#191919;--muted:#666;--line:#e3e3e1;--card:#fff;--s1:#257de0;--s2:#f47230;--ok:#0a7a1e;--bad:#c62828;--warn:#a15c00;--paper:#0b5cad;--demo:#7a3ff0}
-@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){color-scheme:dark;--bg:#111;--fg:#efefef;--muted:#9c9c9c;--line:#2c2c2c;--card:#191919;--s1:#338ced;--s2:#e76624;--ok:#4cc35f;--bad:#ef6b6b;--warn:#e0a640;--paper:#338ced;--demo:#9887ef}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#111;--fg:#efefef;--muted:#9c9c9c;--line:#2c2c2c;--card:#191919;--s1:#338ced;--s2:#e76624;--ok:#4cc35f;--bad:#ef6b6b;--warn:#e0a640;--paper:#338ced;--demo:#9887ef}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
-main{max-width:1280px;margin:0 auto;padding:16px}
-h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 8px}h3{font-size:13px;margin:10px 0 4px}
-.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-.badge{font-size:28px;font-weight:800;letter-spacing:.06em;padding:4px 18px;border-radius:8px;color:#fff;background:var(--paper)}
-.badge.DEMO{background:var(--demo)}.badge.LIVE{background:var(--bad)}
-.pill{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;background:var(--card)}
-.pill.lock{border-color:var(--ok);color:var(--ok);font-weight:700}.pill.unlock{border-color:var(--bad);color:var(--bad);font-weight:700}
-.banner{background:var(--warn);color:#000;padding:8px 12px;border-radius:6px;margin-bottom:12px;font-weight:600}
-.killed{background:var(--bad);color:#fff}
-nav.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px}
-nav.tabs a{padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);text-decoration:none}
-nav.tabs a.on{border-color:var(--fg);font-weight:700}
-.tab{display:none}.tab.on{display:block}
-section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px;overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-th{cursor:pointer;color:var(--muted);font-weight:600;white-space:nowrap}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.nw{white-space:nowrap}
-.pos{color:var(--ok)}.neg{color:var(--bad)}.muted{color:var(--muted)}.inactive{opacity:.5}
-tr.trow{cursor:pointer}tr.trow:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
-tr.detail{display:none}tr.detail.open{display:table-row}tr.detail>td{background:color-mix(in srgb,var(--fg) 3%,transparent);padding:8px 12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}.grid>section{min-width:0}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}.tile b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.tile span{font-size:12px;color:var(--muted)}
-.chart{width:100%;height:auto;display:block}.grid line,line.grid{stroke:var(--line)}line.ref{stroke:var(--muted);stroke-dasharray:4 4}
-.tick{font-size:11px;fill:var(--muted)}.lbl{font-size:12px;fill:var(--fg)}.hit{fill:transparent;cursor:default}.hit:focus{outline:none;stroke:var(--fg)}
-circle.pt{stroke:var(--card);stroke-width:2}
-#tip{position:fixed;pointer-events:none;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px;white-space:pre;display:none;z-index:9;box-shadow:0 2px 8px rgba(0,0,0,.15)}
-button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:4px 10px;cursor:pointer}
-button.kill{background:var(--bad);color:#fff;border:0;font-weight:700}
-form{display:inline}a.btn{color:var(--fg)}
-.legend span{margin-right:14px;font-size:12px}.key{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:4px}
-code{font-size:12px}pre{margin:0;font-size:12px;white-space:pre-wrap}
-</style>
+{% include "_style.html" %}
 </head>
 <body><main>
 <div id="content">{% include "_content.html" %}</div>
