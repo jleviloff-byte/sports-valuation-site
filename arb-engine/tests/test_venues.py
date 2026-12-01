@@ -168,3 +168,76 @@ async def test_polymarket_orders_blocked_by_default():
                 "client_order_id": "c",
             }
         )
+
+
+async def test_odds_api_quota_and_parse():
+    from arb.config import Settings
+    from arb.venues.odds_api import OddsAPIConnector, request_cost
+
+    payload = [
+        {
+            "id": "e1",
+            "sport_key": "basketball_nba",
+            "commence_time": "2026-12-02T00:00:00Z",
+            "home_team": "Chicago Bulls",
+            "away_team": "New York Knicks",
+            "bookmakers": [
+                {
+                    "key": "fanduel",
+                    "title": "FanDuel",
+                    "last_update": "x",
+                    "markets": [
+                        {
+                            "key": "h2h",
+                            "outcomes": [
+                                {"name": "Chicago Bulls", "price": 3.6},
+                                {"name": "New York Knicks", "price": 1.33},
+                            ],
+                        },
+                        {
+                            "key": "totals",
+                            "outcomes": [
+                                {"name": "Over", "price": 1.91, "point": 228.5},
+                                {"name": "Under", "price": 1.91, "point": 228.5},
+                            ],
+                        },
+                    ],
+                }
+            ],
+        }
+    ]
+    seen = {}
+
+    def handler(req):
+        seen["params"] = dict(req.url.params)
+        return httpx.Response(
+            200,
+            json=payload,
+            headers={
+                "x-requests-remaining": "480",
+                "x-requests-used": "20",
+                "x-requests-last": "6",
+            },
+        )
+
+    s = Settings()
+    s.data_source = "live"
+    c = OddsAPIConnector(
+        s, sports=["NBA"], http=VenueHTTP("https://x", 100, transport=httpx.MockTransport(handler))
+    )
+    c.using_fixtures = False
+    import os
+
+    os.environ["ODDS_API_KEY"] = "dummy-test-key"
+    try:
+        evs = await c.list_events()
+        await c.list_events()  # cached: no second request
+    finally:
+        del os.environ["ODDS_API_KEY"]
+    assert c.quota == {"remaining": 480.0, "used": 20.0, "last": 6.0}
+    assert seen["params"]["regions"] == "us,us2" and seen["params"]["oddsFormat"] == "decimal"
+    assert request_cost(["h2h", "spreads", "totals"], ["us", "us2"]) == 6
+    ms = await c.get_markets(evs[0])
+    assert {m.market_type for m in ms} == {"moneyline", "total"}
+    q = await c.get_quotes([m for m in ms if m.market_type == "moneyline"][0])
+    assert {x.outcome_key: x.decimal_odds for x in q}["Chicago Bulls"] == 3.6
