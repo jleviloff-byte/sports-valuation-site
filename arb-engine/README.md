@@ -2,7 +2,7 @@
 
 A research and paper-trading system for sports arbitrage across US sportsbooks (read-only), Kalshi, and Polymarket US. Built 2026-12-01.
 
-**Short version:** it works, and it says the opportunity is not there. Read [`REPORT.md`](REPORT.md) and [`docs/research/SUMMARY.md`](docs/research/SUMMARY.md) before spending money.
+**Short version:** it works, it is paper-only (live orders are locked in code), and the evidence so far says the opportunity is not there. The verdict is provisional until an evening run. Read [`REPORT.md`](REPORT.md) and [`docs/research/SUMMARY.md`](docs/research/SUMMARY.md) before spending money.
 
 ## What was built
 
@@ -13,10 +13,12 @@ A research and paper-trading system for sports arbitrage across US sportsbooks (
 | Venue connectors | `src/arb/venues/` | The Odds API (read-only, quota tracking, caching), Kalshi (public data + signed v2 order path), Polymarket US (public data + signed v2 order path). Token-bucket rate limits, backoff on 429/5xx. |
 | Matching | `src/arb/matching/` | Team normalization (full pro tables + fuzzy college), time tolerance, confidence score, review queue, settlement-rule check (`RULES_MISMATCH` blocks automation). |
 | Scanner | `src/arb/scanner/` | Polls, matches, detects, re-prices candidates on fresh full-depth books, logs every opportunity with persistence, logs near-miss distribution, emits manual bet slips, runs paper strategies. |
-| Execution | `src/arb/execution/` | Paper, demo, live brokers. Strategy A (taker-taker, thinnest leg first, FOK, unwind on failure) and B (maker-taker with trade-through fills and fresh-book hedge). Prediction markets only. |
-| Risk | `src/arb/risk/` | Live gating, per-arb cap, 24h exposure cap, kill switch (file + CLI + dashboard). |
-| Dashboard | `src/arb/dashboard/` | Local only (127.0.0.1). Opportunities, bet slips, review queue, paper P&L chart, trade log, config, balances, kill switch. Works with zero keys. |
-| Storage | `src/arb/storage/` | SQLite via SQLAlchemy. No secrets or payment data stored, ever. |
+| Execution | `src/arb/execution/` | Paper and DEMO brokers. Paper fills walk the live book, charge each market's real fee, fill partially, and use up the liquidity they take. Strategy A (taker-taker, thinnest leg first, IOC, unwind any shortfall at the bid) and B (maker-taker; maker fills are simulated conservatively from the back of the queue). Prediction markets only. |
+| Live lock | `src/arb/safety.py` | `LIVE_TRADING_ENABLED = False` in code. Every function that sends a real-money order checks it, raises, and logs the attempt. |
+| Ledger | `src/arb/ledger/` | Append-only SQLite at `data/ledger.db`: trades, legs (with the book snapshot used for each fill), cash entries, settlements, marks. Settlement job, mark to market at mid and bid, $10,000 paper bankroll. |
+| Risk | `src/arb/risk/` | Mode gating, per-arb cap, open-exposure cap, kill switch (file + CLI + dashboard). |
+| Dashboard | `src/arb/dashboard/` | Local only (127.0.0.1). PAPER/DEMO badge and lock status, blotter with leg detail, P&L ledger by strategy/sport/venue pair/day, charts, stats, opportunities, bet slips, review queue, CSV export. Refreshes every 5s. Works with zero keys. |
+| Storage | `src/arb/storage/` | Scanner data in SQLite via SQLAlchemy. No secrets or payment data stored, ever. |
 
 ## 5-minute setup
 
@@ -40,16 +42,24 @@ No keys are needed to start. Kalshi and Polymarket US market data are public.
 
 ## Run it
 
-Scan live public data once (paper mode, Kalshi + Polymarket US):
+Paper scanner plus dashboard, one command (Kalshi + Polymarket US public data, no keys):
+
+```bash
+.venv/bin/arb run --paper --dashboard
+```
+
+Open http://127.0.0.1:8765. Stop with Ctrl-C. Options: `--interval 30` (seconds between scans), `--duration 18000` (stop after 5 hours), `--port`.
+
+Settle paper positions whose games have finished (the scanner also does this every 5 cycles):
+
+```bash
+.venv/bin/arb settle
+```
+
+One scan, printed as JSON:
 
 ```bash
 .venv/bin/arb scan --once --paper
-```
-
-Scan continuously (every 45 seconds, for 2 hours):
-
-```bash
-.venv/bin/arb scan --loop --paper --interval 45 --duration 7200
 ```
 
 Offline demo on recorded and synthetic fixtures (includes sportsbook legs and bet slips):
@@ -58,13 +68,15 @@ Offline demo on recorded and synthetic fixtures (includes sportsbook legs and be
 .venv/bin/arb scan --once --fixtures --paper
 ```
 
-Dashboard at http://127.0.0.1:8765:
+Dashboard only, reading the existing ledger:
 
 ```bash
 .venv/bin/arb dashboard
 ```
 
-Other commands: `arb status` (config and live gating, no secrets), `arb kill` (engage kill switch and cancel all open orders), `arb kill --release`. Summarize a run: `python scripts/evidence_report.py data/arb.db`.
+Other commands: `arb status` (config and gating, no secrets), `arb kill` (engage kill switch and cancel all open orders), `arb kill --release`. Summarize a scanner DB: `python scripts/evidence_report.py data/arb.db`.
+
+The ledger lives at `data/ledger.db` (set `ARB_LEDGER` to move it). It is append-only: nothing is updated or deleted. To start a fresh paper account, point `ARB_LEDGER` at a new file. `PAPER_BANKROLL` sets the starting cash (default 10000).
 
 ## Getting API keys
 
@@ -79,25 +91,21 @@ Keys go only in `.env` (gitignored). Never paste them anywhere else. Fund each v
 
 | `TRADING_MODE` | What happens |
 |---|---|
-| `paper` (default) | Simulated fills against live books. No orders sent anywhere. |
-| `demo` | Kalshi orders go to the Kalshi demo exchange. Polymarket legs stay simulated (no sandbox exists). |
-| `live` | Real orders on Kalshi and Polymarket US. Blocked unless every gate below passes; otherwise the engine falls back to paper and logs why. |
+| `paper` (default) | Simulated fills against live books. No orders sent anywhere. Labeled PAPER. |
+| `demo` | Needs a Kalshi demo key and `KALSHI_ENV=demo`. Kalshi orders go to the Kalshi demo exchange (play money); Polymarket legs stay simulated (no sandbox exists). Labeled DEMO in logs, ledger and dashboard. Without a key it falls back to PAPER. |
+| `live` | **Locked.** `LIVE_TRADING_ENABLED = False` in `src/arb/safety.py`, so `live` resolves to PAPER, and any code path that tries to send a real-money order raises `LiveTradingLocked` and is logged to `data/live_order_attempts.log`. |
 
 Sportsbook legs are never automated in any mode. They appear as manual bet slips in the dashboard.
 
-## Going live (not recommended today)
+## Going live (not recommended; locked in code)
 
-Run paper mode for at least 2 weeks first, and only continue if strategy B shows a positive record with real fills and realistic hedge slippage. Then:
+Live trading cannot be turned on with settings. It needs a reviewed code change. Before considering it:
 
-1. Run `demo` mode with Kalshi demo keys for a week. Confirm fees on fills match `KALSHI_V1.exchange_fee()` and that NO-side fill prices parse correctly (see BLOCKERS.md).
-2. Put production keys in `.env`. Set `KALSHI_ENV=prod`.
-3. Set small caps: `MAX_STAKE_PER_ARB=25`, `MAX_DAILY_EXPOSURE=100`, `MIN_NET_EDGE_PCT=1.0`.
-4. Set `TRADING_MODE=live`.
-5. Create the confirmation file by hand: `touch LIVE_CONFIRMED` in the `arb-engine/` folder. The engine never creates it.
-6. Check gating: `.venv/bin/arb status` must show `"live_allowed": true`.
-7. Start the scanner and the dashboard. Keep the dashboard open; the red KILL button cancels all open orders and halts. From a terminal: `.venv/bin/arb kill`.
+1. Run paper mode for at least 2 weeks, including evening NBA and NHL slates, and only continue if the ledger shows a positive record after fees, unwinds and settlement.
+2. Run `demo` mode with Kalshi demo keys for a week. Confirm fees on fills match `KALSHI_V1.exchange_fee()` and that NO-side fill prices parse correctly (see BLOCKERS.md).
+3. Check Illinois legal status (the federal injunction is on appeal), read the tax section of the research, and, after your 2027 start date, get written clearance from your employer's compliance team.
 
-Before any of this: check Illinois legal status (the federal injunction is on appeal), read the tax section of the research, and, after your 2027 start date, get written clearance from your employer's compliance team.
+Only then: change `LIVE_TRADING_ENABLED` to `True` in `src/arb/safety.py` in a separate, reviewed commit; put production keys in `.env` with `KALSHI_ENV=prod`; set small caps (`MAX_STAKE_PER_ARB=25`, `MAX_DAILY_EXPOSURE=100`, `MIN_NET_EDGE_PCT=1.0`); set `TRADING_MODE=live`; create `LIVE_CONFIRMED` by hand; confirm with `.venv/bin/arb status`; keep the dashboard open (the red KILL button cancels all open orders and halts; `.venv/bin/arb kill` from a terminal).
 
 ## Files
 

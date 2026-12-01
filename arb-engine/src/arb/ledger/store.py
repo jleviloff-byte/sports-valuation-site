@@ -369,7 +369,7 @@ class Ledger:
             "SELECT coalesce(sum(e.amount),0) s FROM ledger_entries e JOIN legs l "
             "ON e.leg_id=l.leg_id AND l.version=1 WHERE e.kind='fee' AND l.role='unwind'"
         )[0]["s"]
-        return {
+        out = {
             "starting_bankroll": start,
             "cash": round(cash, 2),
             "open_cost_basis": round(basis, 2),
@@ -388,3 +388,4 @@ class Ledger:
             "trades": len(trades),
             "open_trades": len(opened),
         }
+        return {k: (v + 0.0 if isinstance(v, float) else v) for k, v in out.items()}

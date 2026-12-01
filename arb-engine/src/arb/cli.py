@@ -75,6 +75,41 @@ async def _scan(args) -> None:
             await c.aclose()
 
 
+async def _run(args) -> None:
+    """Paper scanner loop plus the local dashboard, in one process."""
+    import uvicorn
+
+    from arb.dashboard.app import create_app
+    from arb.ledger.store import Ledger
+    from arb.scanner.engine import Scanner
+
+    s = Settings()
+    if args.paper:
+        s.trading_mode = "paper"
+    if args.ledger:
+        s.ledger_path = Path(args.ledger)
+    db = DB(args.db or s.db_path)
+    mode = RiskManager(s, db).effective_mode()
+    conns = build_connectors(s, venues=args.venues, live_orders=False)
+    sc = Scanner(conns, s, db, fees=FeeRegistry(state=s.state))
+    tasks = [asyncio.create_task(sc.loop(args.interval, args.duration, on_cycle=_print))]
+    server = None
+    if args.dashboard:
+        app = create_app(s, db, conns, ledger=Ledger(s.ledger_path, s.paper_bankroll))
+        cfg = uvicorn.Config(app, host="127.0.0.1", port=args.port, log_level="warning")
+        server = uvicorn.Server(cfg)
+        tasks.append(asyncio.create_task(server.serve()))
+        print(f"{mode_label(mode)} scanner running. Dashboard: http://127.0.0.1:{args.port}")
+    try:
+        await tasks[0]
+    finally:
+        if server is not None:
+            server.should_exit = True
+            await asyncio.gather(*tasks[1:], return_exceptions=True)
+        for c in conns.values():
+            await c.aclose()
+
+
 async def _kill() -> None:
     s = Settings()
     db = DB(s.db_path)
@@ -122,6 +157,17 @@ def main(argv: list[str] | None = None) -> None:
     sc.add_argument("--venues", nargs="*", default=None)
     sc.add_argument("--db", default=None)
     sc.add_argument("--ledger", default=None, help="ledger path (default data/ledger.db)")
+    r = sub.add_parser("run", help="paper scanner loop, optionally with the dashboard")
+    r.add_argument("--paper", action="store_true", help="force paper mode (default anyway)")
+    r.add_argument("--dashboard", action="store_true", help="serve the dashboard on 127.0.0.1")
+    r.add_argument("--port", type=int, default=8765)
+    r.add_argument("--interval", type=float, default=45.0)
+    r.add_argument(
+        "--duration", type=float, default=None, help="seconds; default runs until Ctrl-C"
+    )
+    r.add_argument("--venues", nargs="*", default=None)
+    r.add_argument("--db", default=None)
+    r.add_argument("--ledger", default=None)
     k = sub.add_parser("kill", help="engage kill switch and cancel all open orders")
     k.add_argument("--release", action="store_true")
     d = sub.add_parser("dashboard", help="local dashboard on 127.0.0.1")
@@ -134,6 +180,11 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.cmd == "scan":
         asyncio.run(_scan(args))
+    elif args.cmd == "run":
+        try:
+            asyncio.run(_run(args))
+        except KeyboardInterrupt:
+            print("stopped")
     elif args.cmd == "kill":
         if args.release:
             s = Settings()

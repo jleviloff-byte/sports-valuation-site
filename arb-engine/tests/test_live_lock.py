@@ -107,3 +107,16 @@ async def test_kalshi_demo_still_allowed(calls):
     c.trade_http = VenueHTTP(DEMO_URL, 100, transport=transport)
     r = await c.place_order(ORDER)
     assert seen and seen[0].startswith(DEMO_URL) and r["filled"] == 1
+
+
+def test_cli_run_parses_and_status_reports_lock(capsys):
+    import json as _json
+
+    from arb.cli import main
+
+    with pytest.raises(SystemExit):
+        main(["run", "--help"])
+    assert "--dashboard" in capsys.readouterr().out
+    main(["status"])
+    out = _json.loads(capsys.readouterr().out)
+    assert out["LIVE_TRADING_ENABLED"] is False and out["live_allowed"] is False
