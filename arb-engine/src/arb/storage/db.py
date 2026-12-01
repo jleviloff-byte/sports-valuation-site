@@ -109,6 +109,21 @@ class ReviewItem(Base):
     status: Mapped[str] = mapped_column(String, default="pending")  # pending/approved/rejected
 
 
+class ScanSample(Base):
+    """Best cross-venue implied-probability sum per market per scan (near-miss distribution)."""
+
+    __tablename__ = "scan_samples"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+    match_id: Mapped[str] = mapped_column(String, index=True)
+    league: Mapped[str] = mapped_column(String)
+    market_type: Mapped[str] = mapped_column(String)
+    venue_pair: Mapped[str] = mapped_column(String)
+    best_sum: Mapped[float] = mapped_column(Float)  # sum of 1/decimal, top of book, no fees
+    best_net_sum: Mapped[float] = mapped_column(Float)  # same, incl. per-contract taker fees
+    data_source: Mapped[str] = mapped_column(String, default="live")
+
+
 class AuditLog(Base):
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

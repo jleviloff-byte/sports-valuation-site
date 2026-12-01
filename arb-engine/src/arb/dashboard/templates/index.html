@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="20">
+<title>Arb Engine</title>
+<style>
+:root{--bg:#fafaf9;--fg:#1c1917;--muted:#78716c;--line:#e7e5e4;--card:#fff;--a:#2563eb;--b:#d97706;--ok:#15803d;--bad:#b91c1c;--warn:#a16207}
+@media (prefers-color-scheme:dark){:root{--bg:#0c0a09;--fg:#e7e5e4;--muted:#a8a29e;--line:#292524;--card:#1c1917;--a:#60a5fa;--b:#fbbf24;--ok:#4ade80;--bad:#f87171;--warn:#facc15}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 8px}
+.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px}
+.banner{background:var(--warn);color:#000;padding:8px 12px;border-radius:6px;margin-bottom:12px;font-weight:600}
+.killed{background:var(--bad);color:#fff}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{cursor:pointer;color:var(--muted);font-weight:600}.num{text-align:right;font-variant-numeric:tabular-nums}
+.pos{color:var(--ok)}.neg{color:var(--bad)}.muted{color:var(--muted)}.inactive{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.chart{width:100%;height:auto}.axis{stroke:var(--line)}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:4px 10px;cursor:pointer}
+button.kill{background:var(--bad);color:#fff;border:0;font-weight:700}
+form{display:inline}
+.legend span{margin-right:12px}.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+</style>
+</head>
+<body><main>
+{% if fixtures %}<div class="banner">FIXTURES MODE: data is synthetic sample data shaped like the venue APIs, not live prices. Results are not evidence.</div>{% endif %}
+{% if killed %}<div class="banner killed">KILL SWITCH ENGAGED: no orders will be placed.</div>{% endif %}
+<div class="bar">
+  <h1>Arb Engine</h1>
+  <span class="pill">mode: <b>{{ mode }}</b></span>
+  <span class="pill">state: {{ cfg.state }}</span>
+  <span class="pill">min net edge: {{ cfg.min_net_edge_pct }}%</span>
+  <span class="pill">cap/arb: ${{ cfg.max_stake_per_arb }}</span>
+  <span class="pill">daily cap: ${{ cfg.max_daily_exposure }}</span>
+  {% if killed %}<form method="post" action="/kill/release"><button>Release kill switch</button></form>
+  {% else %}<form method="post" action="/kill"><button class="kill">KILL: cancel all + halt</button></form>{% endif %}
+</div>
+
+<section>
+<h2>Opportunities <span class="muted">(click headers to sort; faded rows have disappeared)</span></h2>
+<table class="sortable">
+<thead><tr><th>Last seen (UTC)</th><th>League</th><th>Event</th><th>Market</th><th>Venues</th><th>Legs</th><th class="num">Gross %</th><th class="num">Net %</th><th class="num">Max profitable $</th><th class="num">Best profit $</th><th class="num">Persisted s</th><th>Status</th></tr></thead>
+<tbody>
+{% for o in opps %}<tr class="{{ '' if o.active else 'inactive' }}">
+<td>{{ o.last_seen.strftime('%m-%d %H:%M:%S') }}</td><td>{{ o.league }}</td><td>{{ o.event_title }}</td>
+<td>{{ o.market_type }}{% if o.line is not none %} {{ '%+g'|format(o.line) }}{% endif %}</td><td>{{ o.venue_pair }}</td>
+<td>{% for l in o.legs %}{{ l.venue }} {{ l.side }} {{ l.outcome }} @ {{ l.decimal }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+<td class="num">{{ '%.2f'|format(o.gross_edge*100) }}</td>
+<td class="num {{ 'pos' if o.net_edge>0 else 'neg' }}">{{ '%.2f'|format(o.net_edge*100) }}</td>
+<td class="num">{{ '%.0f'|format(o.max_profitable_payout) }}</td><td class="num">{{ '%.2f'|format(o.best_profit) }}</td>
+<td class="num">{{ '%.0f'|format(o.persisted_s) }}</td><td>{{ o.status }}</td></tr>
+{% else %}<tr><td colspan="12" class="muted">None yet. Run <code>arb scan --once</code>.</td></tr>{% endfor %}
+</tbody></table>
+</section>
+
+<div class="grid">
+<section>
+<h2>Manual bet slips (sportsbook legs: place by hand only if you choose)</h2>
+<table><thead><tr><th>Book</th><th>Event</th><th>Market</th><th>Side</th><th class="num">Odds</th><th class="num">Stake</th><th class="num">Fee</th><th>Expires ~</th><th></th></tr></thead><tbody>
+{% for b in slips %}<tr><td>{{ b.book }}</td><td>{{ b.event_title }}</td><td>{{ b.market }}</td><td>{{ b.side }}</td>
+<td class="num">{{ '%+d'|format(b.american_odds) }} ({{ '%.3f'|format(b.decimal_odds) }})</td><td class="num">${{ '%.2f'|format(b.stake) }}</td><td class="num">${{ '%.2f'|format(b.fee) }}</td>
+<td>{{ b.expires_est.strftime('%H:%M') if b.expires_est else '' }}</td>
+<td><form method="post" action="/slips/{{ b.id }}/placed"><button>placed</button></form> <form method="post" action="/slips/{{ b.id }}/skipped"><button>skip</button></form></td></tr>
+{% else %}<tr><td colspan="9" class="muted">No open slips.</td></tr>{% endfor %}
+</tbody></table>
+</section>
+
+<section>
+<h2>Match review queue (never auto-traded)</h2>
+<table><thead><tr><th>League</th><th>Match</th><th>Venue listings</th><th class="num">Conf.</th><th></th></tr></thead><tbody>
+{% for r in review %}<tr><td>{{ r.league }}</td><td>{{ r.title }}</td><td>{% for v, t in r.members.items() %}{{ v }}: {{ t }}<br>{% endfor %}</td><td class="num">{{ '%.2f'|format(r.confidence) }}</td>
+<td><form method="post" action="/review/{{ r.id }}/approved"><button>same event</button></form> <form method="post" action="/review/{{ r.id }}/rejected"><button>different</button></form></td></tr>
+{% else %}<tr><td colspan="5" class="muted">Queue empty.</td></tr>{% endfor %}
+</tbody></table>
+</section>
+</div>
+
+<div class="grid">
+<section>
+<h2>Paper P&amp;L (locked profit, cumulative)</h2>
+<div class="legend"><span><i class="sw" style="background:var(--a)"></i>A taker-taker: ${{ '%.2f'|format(totals.get('A', 0)) }}</span><span><i class="sw" style="background:var(--b)"></i>B maker-taker: ${{ '%.2f'|format(totals.get('B', 0)) }}</span></div>
+{{ chart|safe }}
+</section>
+<section>
+<h2>Config and venues</h2>
+<table><tbody>
+<tr><td>Trading mode (env)</td><td>{{ cfg.trading_mode }}</td></tr>
+<tr><td>Kalshi env</td><td>{{ cfg.kalshi_env }}</td></tr>
+<tr><td>Data source</td><td>{{ cfg.data_source }}</td></tr>
+<tr><td>Keys present</td><td>{% for k, v in cfg.keys_present.items() %}{{ k }}: {{ 'yes' if v else 'no' }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+<tr><td>Live allowed</td><td>{{ 'yes' if live_ok[0] else 'no: ' ~ live_ok[1]|join('; ') }}</td></tr>
+<tr><td>Balances (read-only)</td><td>{% if balances %}{% for k, v in balances.items() %}{{ k }}: {{ v }}<br>{% endfor %}{% else %}<span class="muted">not loaded</span>{% endif %}
+<form method="post" action="/balances/refresh"><button>refresh</button></form></td></tr>
+</tbody></table>
+</section>
+</div>
+
+<section>
+<h2>Trade log</h2>
+<table><thead><tr><th>Time</th><th>Strategy</th><th>Mode</th><th>Status</th><th class="num">Cost</th><th class="num">Fees</th><th class="num">Locked P&amp;L</th><th>Notes</th></tr></thead><tbody>
+{% for t in trades %}<tr><td>{{ t.ts.strftime('%m-%d %H:%M:%S') }}</td><td>{{ t.strategy }}</td><td>{{ t.mode }}</td><td>{{ t.status }}</td>
+<td class="num">{{ '%.2f'|format(t.cost) }}</td><td class="num">{{ '%.2f'|format(t.fees) }}</td><td class="num {{ 'pos' if t.locked_pnl>0 else ('neg' if t.locked_pnl<0 else '') }}">{{ '%.2f'|format(t.locked_pnl) }}</td><td>{{ t.notes }}</td></tr>
+{% else %}<tr><td colspan="8" class="muted">No trades.</td></tr>{% endfor %}
+</tbody></table>
+</section>
+</main>
+<script>
+document.querySelectorAll('table.sortable th').forEach((th, i) => th.addEventListener('click', () => {
+  const tb = th.closest('table').tBodies[0], rows = [...tb.rows], asc = th.dataset.asc !== '1';
+  th.dataset.asc = asc ? '1' : '0';
+  const v = r => { const t = r.cells[i]?.innerText.trim() || ''; const n = parseFloat(t.replace(/[$,%]/g, '')); return isNaN(n) ? t : n; };
+  rows.sort((a, b) => (v(a) > v(b) ? 1 : v(a) < v(b) ? -1 : 0) * (asc ? 1 : -1)).forEach(r => tb.appendChild(r));
+}));
+</script>
+</body></html>

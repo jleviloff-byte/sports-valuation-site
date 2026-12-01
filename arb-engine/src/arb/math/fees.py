@@ -19,6 +19,11 @@ def ceil_cents(x: float) -> float:
     return math.ceil(round(x * 100.0, 6)) / 100.0
 
 
+def bankers_cents(x: float) -> float:
+    """Round half to even at the cent (Polymarket US fee rounding)."""
+    return round(round(x * 100.0, 6)) / 100.0
+
+
 @dataclass(frozen=True)
 class FeeModel:
     name: str
@@ -38,12 +43,15 @@ class ProbabilityScaledFee(FeeModel):
 
     taker_rate: float = 0.07
     maker_rate: float = 0.0
+    multiplier: float = 1.0
+    rounding: str = "ceil"  # "ceil" (Kalshi) or "bankers" (Polymarket US)
 
     def exchange_fee(self, contracts: float, price: float, maker: bool = False) -> float:
-        rate = self.maker_rate if maker else self.taker_rate
+        rate = (self.maker_rate if maker else self.taker_rate) * self.multiplier
         if rate <= 0 or contracts <= 0:
             return 0.0
-        return ceil_cents(rate * contracts * price * (1.0 - price))
+        raw = rate * contracts * price * (1.0 - price)
+        return bankers_cents(raw) if self.rounding == "bankers" else ceil_cents(raw)
 
 
 @dataclass(frozen=True)
@@ -80,8 +88,10 @@ class FlatPerBetFee(FeeModel):
 
 ZERO = FeeModel(name="zero", version="n/a", source="no fee")
 
-# Kalshi: taker 0.07*C*P*(1-P), maker 0.0175*C*P*(1-P) on markets that charge maker fees.
-# Doc: https://kalshi.com/docs/kalshi-fee-schedule.pdf (checked 2026-12-01, see research 03).
+# Kalshi: taker ceil(0.07*M*C*P*(1-P)); maker ceil(0.0175*M*C*P*(1-P)) only on series with
+# fee_type quadratic_with_maker_fees. M = series fee_multiplier (MLB 0.5 on 2026-12-01).
+# Docs: https://kalshi.com/docs/kalshi-fee-schedule.pdf , https://docs.kalshi.com/openapi.yaml
+# (checked 2026-12-01, see research 03). The connector loads fee_type/multiplier per series.
 KALSHI_V1 = ProbabilityScaledFee(
     name="kalshi",
     version="2026-12-01",
@@ -90,14 +100,16 @@ KALSHI_V1 = ProbabilityScaledFee(
     maker_rate=0.0175,
 )
 
-# Polymarket US: values set from docs/research/03_prediction_markets.md. Overridable via
-# config; see DECISIONS.md for the default chosen.
+# Polymarket US API takers: bankers_round(0.0695*C*p*(1-p)); makers pay 0. The 70% API taker
+# rebate through 2026-12-31 is paid weekly and is NOT netted here (conservative).
+# Doc: https://docs.polymarket.us/fees (checked 2026-12-01).
 POLYMARKET_US_V1 = ProbabilityScaledFee(
     name="polymarket_us",
     version="2026-12-01",
-    source="https://docs.polymarket.us (see research 03)",
-    taker_rate=0.07,
+    source="https://docs.polymarket.us/fees",
+    taker_rate=0.0695,
     maker_rate=0.0,
+    rounding="bankers",
 )
 
 # Sportsbook per-bet fees by (book, state): (fee, exempt_at_or_above, only_below).
@@ -126,6 +138,10 @@ class FeeRegistry:
         default_factory=lambda: {(b, "IL"): v for b, v in IL_BOOK_FEES.items()}
     )
     ignore_exemptions: bool = False  # True = brief's conservative flat-fee assumption
+    market_overrides: dict[tuple[str, str], FeeModel] = field(default_factory=dict)
+
+    def for_market(self, venue: str, market_id: str) -> FeeModel:
+        return self.market_overrides.get((venue, market_id)) or self.for_venue(venue)
 
     def for_venue(self, venue: str) -> FeeModel:
         if venue in self.exchange:

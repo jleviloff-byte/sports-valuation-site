@@ -133,3 +133,17 @@ def test_il_fee_registry_exemptions():
     assert reg.for_venue("betmgm").bet_fee(5) == 0.0
     assert FeeRegistry(ignore_exemptions=True).for_venue("draftkings").bet_fee(500) == 0.5
     assert FeeRegistry(state="NY").for_venue("fanduel").bet_fee(5) == 0.0
+
+
+def test_polymarket_fee_and_multiplier():
+    from dataclasses import replace
+
+    from arb.math.fees import KALSHI_V1, POLYMARKET_US_V1
+
+    # 0.0695*100*.5*.5 = 1.7375 -> 1.74 ; maker pays 0
+    assert POLYMARKET_US_V1.exchange_fee(100, 0.5) == pytest.approx(1.74)
+    assert POLYMARKET_US_V1.exchange_fee(100, 0.5, maker=True) == 0.0
+    # bankers rounding: 0.0695*1*.5*.5 = 0.017375 -> 0.02 ; tiny fee can round to 0
+    assert POLYMARKET_US_V1.exchange_fee(1, 0.05) == 0.0
+    mlb = replace(KALSHI_V1, multiplier=0.5)
+    assert mlb.exchange_fee(100, 0.5) == pytest.approx(0.88)

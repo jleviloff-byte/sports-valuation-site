@@ -1,0 +1,137 @@
+"""Command line: arb scan --once | --loop | --paper ; arb kill ; arb dashboard ; arb status."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import sys
+
+from arb.config import Settings
+from arb.math.fees import FeeRegistry
+from arb.risk.manager import RiskManager
+from arb.storage.db import DB
+
+
+def build_connectors(
+    s: Settings, record: bool = False, venues: list[str] | None = None, live_orders: bool = False
+):
+    from arb.venues.kalshi import KalshiConnector
+    from arb.venues.odds_api import OddsAPIConnector
+    from arb.venues.polymarket_us import PolymarketUSConnector
+
+    venues = venues or ["kalshi", "polymarket_us", "odds_api"]
+    out = {}
+    if "kalshi" in venues:
+        out["kalshi"] = KalshiConnector(s, record=record, allow_prod_orders=live_orders)
+    if "polymarket_us" in venues:
+        out["polymarket_us"] = PolymarketUSConnector(s, record=record, allow_orders=live_orders)
+    # Without a key, book odds would come from synthetic fixtures. Never mix synthetic book
+    # prices with live exchange prices: only include books when a key exists or the whole
+    # run is in fixtures mode.
+    if "odds_api" in venues and (s.odds_api_key or s.data_source == "fixtures"):
+        out["odds_api"] = OddsAPIConnector(s)
+    return out
+
+
+def _print(st: dict) -> None:
+    print(json.dumps(st, default=str))
+    sys.stdout.flush()
+
+
+async def _scan(args) -> None:
+    from arb.scanner.engine import Scanner
+
+    s = Settings()
+    if args.fixtures:
+        s.data_source = "fixtures"
+    if args.paper:
+        s.trading_mode = "paper"
+    db = DB(args.db or s.db_path)
+    risk = RiskManager(s, db)
+    mode = risk.effective_mode()
+    conns = build_connectors(
+        s, record=args.record, venues=args.venues, live_orders=(mode == "live")
+    )
+    sc = Scanner(conns, s, db, fees=FeeRegistry(state=s.state), execute=not args.no_exec)
+    try:
+        if args.once or not args.loop:
+            _print(await sc.scan_once())
+        else:
+            await sc.loop(interval_s=args.interval, duration_s=args.duration, on_cycle=_print)
+    finally:
+        for c in conns.values():
+            await c.aclose()
+
+
+async def _kill() -> None:
+    s = Settings()
+    db = DB(s.db_path)
+    RiskManager(s, db).engage_kill("cli")
+    n = 0
+    for c in build_connectors(s, live_orders=True).values():
+        if hasattr(c, "cancel_all"):
+            try:
+                n += await c.cancel_all()
+            except Exception as e:  # noqa: BLE001
+                print(f"cancel_all failed on {type(c).__name__}: {type(e).__name__}")
+        await c.aclose()
+    print(f"Kill switch engaged. cancel-all sent to {n} venue(s). Remove with: arb kill --release")
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="arb")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sc = sub.add_parser("scan", help="scan for arbs")
+    sc.add_argument("--once", action="store_true")
+    sc.add_argument("--loop", action="store_true")
+    sc.add_argument("--paper", action="store_true", help="force paper mode")
+    sc.add_argument("--fixtures", action="store_true", help="offline fixtures only")
+    sc.add_argument("--record", action="store_true", help="record responses to fixtures/")
+    sc.add_argument("--no-exec", action="store_true", help="detect and log only")
+    sc.add_argument("--interval", type=float, default=30.0)
+    sc.add_argument("--duration", type=float, default=None, help="seconds, for --loop")
+    sc.add_argument("--venues", nargs="*", default=None)
+    sc.add_argument("--db", default=None)
+    k = sub.add_parser("kill", help="engage kill switch and cancel all open orders")
+    k.add_argument("--release", action="store_true")
+    d = sub.add_parser("dashboard", help="local dashboard on 127.0.0.1")
+    d.add_argument("--port", type=int, default=8765)
+    sub.add_parser("status", help="print config and gating (no secrets)")
+    args = p.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
+    if args.cmd == "scan":
+        asyncio.run(_scan(args))
+    elif args.cmd == "kill":
+        if args.release:
+            s = Settings()
+            RiskManager(s, DB(s.db_path)).release_kill()
+            print("Kill switch released.")
+        else:
+            asyncio.run(_kill())
+    elif args.cmd == "dashboard":
+        from arb.dashboard.app import serve
+
+        serve(port=args.port)
+    elif args.cmd == "status":
+        s = Settings()
+        r = RiskManager(s, DB(s.db_path))
+        ok, why = r.live_allowed()
+        print(
+            json.dumps(
+                {
+                    **s.public_view(),
+                    "effective_mode": r.effective_mode(),
+                    "live_allowed": ok,
+                    "live_blockers": why,
+                },
+                indent=2,
+            )
+        )
+
+
+if __name__ == "__main__":
+    main()
