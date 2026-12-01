@@ -1,0 +1,167 @@
+{% if fixtures %}<div class="banner">FIXTURES MODE: data is synthetic sample data shaped like the venue APIs, not live prices. Results are not evidence.</div>{% endif %}
+{% if killed %}<div class="banner killed">KILL SWITCH ENGAGED: no orders will be placed.</div>{% endif %}
+<div class="bar">
+  <span class="badge {{ mode }}" title="Execution mode">{{ mode }}</span>
+  <h1>Arb Engine</h1>
+  <span class="pill {{ 'lock' if live_lock else 'unlock' }}">live trading: {{ 'LOCKED in code (LIVE_TRADING_ENABLED=False)' if live_lock else 'UNLOCKED' }}</span>
+  <span class="pill">data: <b>{{ source_label }}</b></span>
+  <span class="pill">cap/arb ${{ cfg.max_stake_per_arb|int }} · daily ${{ cfg.max_daily_exposure|int }} · min net {{ cfg.min_net_edge_pct }}%</span>
+  <span class="pill muted">updated {{ now }} UTC · every 5s</span>
+  <button id="pause" type="button">pause refresh</button>
+  {% if killed %}<form method="post" action="/kill/release"><button>Release kill switch</button></form>
+  {% else %}<form method="post" action="/kill"><button class="kill">KILL: cancel all + halt</button></form>{% endif %}
+</div>
+
+<div class="tiles">
+  <div class="tile"><span>Equity (at bid)</span><b>{{ s.equity_bid|money }}</b><span>at mid {{ s.equity_mid|money }}</span></div>
+  <div class="tile"><span>Cash</span><b>{{ s.cash|money }}</b><span>start {{ s.starting_bankroll|money }}</span></div>
+  <div class="tile"><span>Open exposure (cost)</span><b>{{ s.open_cost_basis|money }}</b><span>{{ s.open_trades }} open trades</span></div>
+  <div class="tile"><span>Realized P&amp;L</span><b class="{{ s.realized_pnl|sign }}">{{ s.realized_pnl|smoney }}</b><span>closed trades</span></div>
+  <div class="tile"><span>Unrealized (bid / mid)</span><b class="{{ s.unrealized_pnl_bid|sign }}">{{ s.unrealized_pnl_bid|smoney }}</b><span>mid {{ s.unrealized_pnl_mid|smoney }}{% if s.unmarked_open_trades %} · {{ s.unmarked_open_trades }} unmarked{% endif %}</span></div>
+  <div class="tile"><span>Fees paid</span><b>{{ s.fees_paid|money }}</b><span>unwind P&amp;L {{ s.unwind_pnl|smoney }}</span></div>
+  <div class="tile"><span>Net P&amp;L (bid)</span><b class="{{ s.net_pnl_bid|sign }}">{{ s.net_pnl_bid|smoney }}</b><span>mid {{ s.net_pnl_mid|smoney }}</span></div>
+</div>
+
+<nav class="tabs">
+  <a href="#blotter" data-tab="blotter">Blotter</a><a href="#pnl" data-tab="pnl">P&amp;L ledger</a><a href="#charts" data-tab="charts">Charts</a><a href="#stats" data-tab="stats">Stats</a><a href="#opps" data-tab="opps">Opportunities</a><a href="#manual" data-tab="manual">Bet slips &amp; review</a><a href="#config" data-tab="config">Config</a>
+</nav>
+
+<div class="tab" id="tab-blotter"><section>
+<h2>Blotter <span class="muted">(click a row for legs, book snapshots and unwinds; headers sort)</span> · <a class="btn" href="/export/blotter.csv">blotter CSV</a> · <a class="btn" href="/export/ledger_entries.csv">ledger CSV</a> · <a class="btn" href="/export/legs.csv">legs CSV</a></h2>
+<table class="sortable" id="t-blotter">
+<thead><tr><th>Detected (UTC)</th><th>Sport</th><th>Game</th><th>Strat</th><th>Venues</th><th class="num">Edge gross</th><th class="num">Edge net</th><th class="num">Size</th><th>Leg fills</th><th class="num">Fees</th><th class="num">Realized</th><th class="num">Unreal. bid</th><th>Status</th></tr></thead>
+<tbody>
+{% for r in rows %}
+<tr class="trow" data-tid="{{ r.trade_id }}">
+<td class="nw">{{ r.detected_at[5:19]|replace('T',' ') }}</td><td>{{ r.sport }}</td><td>{{ r.game }}</td><td>{{ r.strategy }}</td><td>{{ r.venue_pair }}</td>
+<td class="num">{{ r.edge_gross|pct }}</td><td class="num">{{ r.edge_net|pct }}</td><td class="num">{{ r.intended_size }}</td>
+<td class="nw">{% for c in r.leg_cols %}{{ c.venue }} {{ c.side }} <b>{{ c.filled }}/{{ c.ordered }}</b>{% if c.avg %} @{{ '%.2f'|format(c.avg) }}{% endif %}{% if 'maker' in c.roles %} <span class="muted">maker (simulated, conservative)</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% else %}<span class="muted">no orders</span>{% endfor %}</td>
+<td class="num">{{ r.fees|money }}</td>
+<td class="num {{ r.realized|sign }}">{{ r.realized|smoney }}</td>
+<td class="num {{ r.unrealized_bid|sign }}">{{ r.unrealized_bid|smoney }}</td>
+<td>{{ r.status }}{% if r.disagree %} <b class="neg">VENUES DISAGREE</b>{% endif %}{% if r.unwind_pnl %}<br><span class="muted">unwind {{ r.unwind_pnl|smoney }}</span>{% endif %}</td>
+</tr>
+<tr class="detail" data-tid="{{ r.trade_id }}"><td colspan="13">
+<div class="muted">{{ r.trade_id }} · {{ r.mode }} · notes: {{ r.notes }}</div>
+<h3>Legs</h3>
+<table><thead><tr><th>Role</th><th>Venue</th><th>Market</th><th>Side</th><th>Action</th><th>Type</th><th class="num">Limit</th><th class="num">Fill</th><th class="num">Qty</th><th class="num">Fee</th><th>Placed</th><th>Filled</th><th>Cancelled</th><th>Execution</th><th>Book used</th></tr></thead><tbody>
+{% for x in r.legs %}<tr><td>{{ x.role }}</td><td>{{ x.venue }}</td><td><code>{{ x.market_id }}</code></td><td>{{ x.side }}</td><td>{{ x.action }}</td><td>{{ x.order_type }} {{ x.tif or '' }}</td>
+<td class="num">{{ '%.4f'|format(x.limit_price) if x.limit_price is not none else '' }}</td><td class="num">{{ '%.4f'|format(x.fill_price) if x.fill_price is not none else '' }}</td>
+<td class="num">{{ x.qty_filled }}/{{ x.qty_ordered }}</td><td class="num">{{ '%.2f'|format(x.fee) }}</td>
+<td class="nw">{{ (x.placed_at or '')[11:19] }}</td><td class="nw">{{ (x.filled_at or '')[11:19] }}</td><td class="nw">{{ (x.cancelled_at or '')[11:19] }}</td><td>{{ x.execution }}</td>
+<td>{% if x.snapshot and x.snapshot.levels is defined %}#{{ x.snapshot_id }} {{ x.snapshot.book_side }}s at {{ (x.snapshot.taken_at or '')[11:19] }}: {% for p, q in x.snapshot.levels[:6] %}{{ '%.2f'|format(p) }}x{{ q|int }}{% if not loop.last %}, {% endif %}{% endfor %}{% elif x.snapshot %}{{ x.snapshot.rule }} ({{ x.snapshot.ref }}){% endif %}</td></tr>
+{% endfor %}</tbody></table>
+<h3>Cash entries</h3>
+<table><thead><tr><th>Time</th><th>Kind</th><th class="num">Amount</th><th class="num">Realized vs basis</th><th>Note</th></tr></thead><tbody>
+{% for e in r.entries %}<tr><td class="nw">{{ e.ts[11:19] }}</td><td>{{ e.kind }}</td><td class="num {{ e.amount|sign }}">{{ e.amount|smoney }}</td><td class="num">{{ e.realized|smoney if e.realized is not none else '' }}</td><td>{{ e.note }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">No cash moved.</td></tr>{% endfor %}</tbody></table>
+{% if r.settlements %}<h3>Settlement</h3><table><tbody>{% for x in r.settlements %}<tr><td>{{ x.venue }}</td><td><code>{{ x.market_id }}</code></td><td>{{ x.side }} x{{ x.qty }}</td><td>{{ x.result }} → {{ '%.2f'|format(x.settle_value) }}</td><td class="num">{{ x.payout|money }}</td><td>{{ 'VENUES DISAGREE: ' ~ x.mismatch_note if x.venues_disagree else '' }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+</td></tr>
+{% else %}<tr><td colspan="13" class="muted">No paper trades yet. Start the scanner: <code>arb run --paper --dashboard</code>.</td></tr>{% endfor %}
+</tbody></table>
+</section></div>
+
+<div class="tab" id="tab-pnl">
+<section><h2>P&amp;L ledger <span class="muted">(realized = closed trades; unrealized at the bid is what open positions would sell for now, after taker fees)</span> · <a class="btn" href="/export/ledger_entries.csv">ledger CSV</a></h2>
+<table><tbody>
+<tr><td>Realized</td><td class="num {{ s.realized_pnl|sign }}">{{ s.realized_pnl|smoney }}</td></tr>
+<tr><td>Unrealized at mid</td><td class="num {{ s.unrealized_pnl_mid|sign }}">{{ s.unrealized_pnl_mid|smoney }}</td></tr>
+<tr><td>Unrealized at bid (sell now)</td><td class="num {{ s.unrealized_pnl_bid|sign }}">{{ s.unrealized_pnl_bid|smoney }}</td></tr>
+<tr><td>Fees paid (included above)</td><td class="num">{{ s.fees_paid|money }}</td></tr>
+<tr><td>Unwind P&amp;L incl. unwind fees (included above)</td><td class="num {{ s.unwind_pnl|sign }}">{{ s.unwind_pnl|smoney }}</td></tr>
+<tr><td><b>Net (realized + unrealized at bid)</b></td><td class="num {{ s.net_pnl_bid|sign }}"><b>{{ s.net_pnl_bid|smoney }}</b></td></tr>
+</tbody></table></section>
+<div class="grid">
+{% for name, g in groups.items() %}<section><h2>By {{ name }}</h2>
+<table class="sortable" id="t-g-{{ loop.index }}"><thead><tr><th>{{ name }}</th><th class="num">Trades</th><th class="num">Realized</th><th class="num">Unreal. mid</th><th class="num">Unreal. bid</th><th class="num">Fees</th><th class="num">Unwind</th><th class="num">Net (bid)</th></tr></thead><tbody>
+{% for x in g %}<tr><td>{{ x.key }}</td><td class="num">{{ x.trades }}</td><td class="num {{ x.realized|sign }}">{{ x.realized|smoney }}</td><td class="num">{{ x.unrealized_mid|smoney }}</td><td class="num">{{ x.unrealized_bid|smoney }}</td><td class="num">{{ x.fees|money }}</td><td class="num">{{ x.unwind|smoney }}</td><td class="num {{ x.net_bid|sign }}">{{ x.net_bid|smoney }}</td></tr>
+{% else %}<tr><td colspan="8" class="muted">No trades.</td></tr>{% endfor %}</tbody></table></section>{% endfor %}
+</div></div>
+
+<div class="tab" id="tab-charts"><div class="grid">
+<section><h2>Cumulative realized net P&amp;L (after fees)</h2>
+<div class="legend"><span><i class="key" style="background:var(--s1)"></i>A taker-taker</span><span><i class="key" style="background:var(--s2)"></i>B maker-taker</span></div>
+{{ cum_svg|safe }}</section>
+<section><h2>Edge after fees vs realized return, per closed trade</h2>
+<div class="legend"><span><i class="key" style="background:var(--s1)"></i>A</span><span><i class="key" style="background:var(--s2)"></i>B</span><span class="muted">dashed line: kept all the expected edge. Below it: edge lost to slippage, unwinds or settlement.</span></div>
+{{ scatter_svg|safe }}</section>
+</div></div>
+
+<div class="tab" id="tab-stats"><div class="grid">
+{% for k, b in stats.by.items() %}<section><h2>Strategy {{ k }} {{ 'taker-taker' if k == 'A' else 'maker-taker' }}</h2>
+<table><tbody>
+<tr><td>Trades</td><td class="num">{{ b.trades }}</td></tr>
+<tr><td>Fill rate, {{ b.leg1_label }}</td><td class="num">{{ b.leg1_fill|pct }}</td></tr>
+<tr><td>Fill rate, {{ b.leg2_label }}</td><td class="num">{{ b.leg2_fill|pct }}</td></tr>
+<tr><td>Ended hedged (any matched pair)</td><td class="num">{{ b.hedged_share|pct }}</td></tr>
+<tr><td>Needed an unwind</td><td class="num">{{ b.unwound_share|pct }}</td></tr>
+<tr><td>Failed (no fill, blocked, or quote expired)</td><td class="num">{{ b.failed_share|pct }}</td></tr>
+<tr><td>Fee drag (fees / stake)</td><td class="num">{{ b.fee_drag|pct }}</td></tr>
+<tr><td>Status counts</td><td class="num">{% for st, n in b.status.items() %}{{ st }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+{% if k == 'B' %}<tr><td colspan="2" class="muted">Maker fills are simulated, conservative: back of the queue; a fill needs a trade print at/through our price (Kalshi) or the ask moving strictly through it.</td></tr>{% endif %}
+</tbody></table></section>{% endfor %}
+<section><h2>Opportunity duration</h2>
+{% set d = stats.duration %}
+<table><tbody>
+<tr><td>Opportunities (gross &gt; 0)</td><td class="num">{{ d.n }}</td></tr>
+<tr><td>Median / p90 duration</td><td class="num">{{ d.median|secs }} / {{ d.p90|secs }}</td></tr>
+<tr><td>Net-positive opportunities</td><td class="num">{{ d.n_net or 0 }}</td></tr>
+<tr><td>Net-positive median / p90</td><td class="num">{{ d.median_net|secs }} / {{ d.p90_net|secs }}</td></tr>
+<tr><td>Scan cycle (resolution)</td><td class="num">{{ d.cycle_s|secs }}</td></tr>
+<tr><td colspan="2" class="muted">Durations are last seen minus first seen plus one cycle. Anything shorter than one cycle shows as one cycle; it cannot be measured.</td></tr>
+</tbody></table></section>
+</div></div>
+
+<div class="tab" id="tab-opps"><section>
+<h2>Opportunities <span class="muted">(faded rows have disappeared)</span></h2>
+<table class="sortable" id="t-opps">
+<thead><tr><th>Last seen (UTC)</th><th>League</th><th>Event</th><th>Market</th><th>Venues</th><th>Legs</th><th class="num">Gross %</th><th class="num">Net %</th><th class="num">Max profitable $</th><th class="num">Best profit $</th><th class="num">Persisted s</th><th>Status</th></tr></thead>
+<tbody>
+{% for o in opps %}<tr class="{{ '' if o.active else 'inactive' }}">
+<td class="nw">{{ o.last_seen.strftime('%m-%d %H:%M:%S') }}</td><td>{{ o.league }}</td><td>{{ o.event_title }}</td>
+<td>{{ o.market_type }}{% if o.line is not none %} {{ '%+g'|format(o.line) }}{% endif %}</td><td>{{ o.venue_pair }}</td>
+<td>{% for l in o.legs %}{{ l.venue }} {{ l.side }} {{ l.outcome }} @ {{ l.decimal }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+<td class="num">{{ '%.2f'|format(o.gross_edge*100) }}</td>
+<td class="num {{ 'pos' if o.net_edge>0 else 'neg' }}">{{ '%.2f'|format(o.net_edge*100) }}</td>
+<td class="num">{{ '%.0f'|format(o.max_profitable_payout) }}</td><td class="num">{{ '%.2f'|format(o.best_profit) }}</td>
+<td class="num">{{ '%.0f'|format(o.persisted_s) }}</td><td>{{ o.status }}</td></tr>
+{% else %}<tr><td colspan="12" class="muted">None yet.</td></tr>{% endfor %}
+</tbody></table>
+</section></div>
+
+<div class="tab" id="tab-manual"><div class="grid">
+<section>
+<h2>Manual bet slips (sportsbook legs: place by hand only if you choose)</h2>
+<table><thead><tr><th>Book</th><th>Event</th><th>Market</th><th>Side</th><th class="num">Odds</th><th class="num">Stake</th><th class="num">Fee</th><th>Expires ~</th><th></th></tr></thead><tbody>
+{% for b in slips %}<tr><td>{{ b.book }}</td><td>{{ b.event_title }}</td><td>{{ b.market }}</td><td>{{ b.side }}</td>
+<td class="num">{{ '%+d'|format(b.american_odds) }} ({{ '%.3f'|format(b.decimal_odds) }})</td><td class="num">${{ '%.2f'|format(b.stake) }}</td><td class="num">${{ '%.2f'|format(b.fee) }}</td>
+<td>{{ b.expires_est.strftime('%H:%M') if b.expires_est else '' }}</td>
+<td><form method="post" action="/slips/{{ b.id }}/placed"><button>placed</button></form> <form method="post" action="/slips/{{ b.id }}/skipped"><button>skip</button></form></td></tr>
+{% else %}<tr><td colspan="9" class="muted">No open slips.</td></tr>{% endfor %}
+</tbody></table>
+</section>
+<section>
+<h2>Match review queue (never auto-traded)</h2>
+<table><thead><tr><th>League</th><th>Match</th><th>Venue listings</th><th class="num">Conf.</th><th></th></tr></thead><tbody>
+{% for r in review %}<tr><td>{{ r.league }}</td><td>{{ r.title }}</td><td>{% for v, t in r.members.items() %}{{ v }}: {{ t }}<br>{% endfor %}</td><td class="num">{{ '%.2f'|format(r.confidence) }}</td>
+<td><form method="post" action="/review/{{ r.id }}/approved"><button>same event</button></form> <form method="post" action="/review/{{ r.id }}/rejected"><button>different</button></form></td></tr>
+{% else %}<tr><td colspan="5" class="muted">Queue empty.</td></tr>{% endfor %}
+</tbody></table>
+</section>
+</div></div>
+
+<div class="tab" id="tab-config"><section>
+<h2>Config and venues</h2>
+<table><tbody>
+<tr><td>Effective mode</td><td><b>{{ mode }}</b></td></tr>
+<tr><td>LIVE_TRADING_ENABLED (src/arb/safety.py)</td><td>{{ 'False: live orders are blocked and logged' if live_lock else 'True' }}</td></tr>
+<tr><td>Trading mode (env)</td><td>{{ cfg.trading_mode }}</td></tr>
+<tr><td>Kalshi env</td><td>{{ cfg.kalshi_env }}</td></tr>
+<tr><td>Data source</td><td>{{ cfg.data_source }}</td></tr>
+<tr><td>Paper bankroll</td><td>{{ s.starting_bankroll|money }}</td></tr>
+<tr><td>Keys present</td><td>{% for k, v in cfg.keys_present.items() %}{{ k }}: {{ 'yes' if v else 'no' }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+<tr><td>Live allowed</td><td>{{ 'yes' if live_ok[0] else 'no: ' ~ live_ok[1]|join('; ') }}</td></tr>
+<tr><td>Balances (read-only)</td><td>{% if balances %}{% for k, v in balances.items() %}{{ k }}: {{ v }}<br>{% endfor %}{% else %}<span class="muted">not loaded</span>{% endif %}
+<form method="post" action="/balances/refresh"><button>refresh</button></form></td></tr>
+</tbody></table>
+</section></div>

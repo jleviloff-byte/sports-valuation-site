@@ -2,66 +2,71 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 
 from arb import safety
 from arb.config import Settings
+from arb.dashboard import charts, views
+from arb.ledger.store import Ledger
 from arb.risk.manager import RiskManager
-from arb.storage.db import DB, BetSlip, Opportunity, OrderRecord, PaperTrade, ReviewItem
+from arb.storage.db import DB, BetSlip, Opportunity, ReviewItem
 
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 
-def pnl_series(trades: list[PaperTrade]) -> dict[str, list[tuple[str, float]]]:
-    out: dict[str, list[tuple[str, float]]] = defaultdict(list)
-    run: dict[str, float] = defaultdict(float)
-    for t in sorted(trades, key=lambda x: x.ts):
-        if t.status not in {"filled", "unwound", "partial", "naked"}:
-            continue
-        run[t.strategy] += t.locked_pnl
-        out[t.strategy].append((t.ts.isoformat(timespec="seconds"), round(run[t.strategy], 2)))
-    return dict(out)
+def _money(v) -> str:
+    return "" if v is None else f"${v:,.2f}"
 
 
-def svg_chart(series: dict[str, list[tuple[str, float]]], w: int = 640, h: int = 180) -> str:
-    pts = [v for s in series.values() for _, v in s]
-    if not pts:
-        return '<p class="muted">No paper trades yet.</p>'
-    lo, hi = min(0.0, *pts), max(0.0, *pts)
-    span = (hi - lo) or 1.0
-    colors = {"A": "var(--a)", "B": "var(--b)"}
-    parts = [f'<svg viewBox="0 0 {w} {h}" class="chart" role="img" aria-label="Paper P&L">']
-    zero_y = h - 10 - (0 - lo) / span * (h - 20)
-    parts.append(f'<line x1="0" x2="{w}" y1="{zero_y:.1f}" y2="{zero_y:.1f}" class="axis"/>')
-    for name, s in series.items():
-        n = max(len(s) - 1, 1)
-        coords = " ".join(
-            f"{i / n * (w - 10) + 5:.1f},{h - 10 - (v - lo) / span * (h - 20):.1f}"
-            for i, (_, v) in enumerate(s)
-        )
-        parts.append(
-            f'<polyline points="{coords}" fill="none" stroke="{colors.get(name, "gray")}"'
-            ' stroke-width="2"/>'
-        )
-    parts.append("</svg>")
-    return "".join(parts)
+def _smoney(v) -> str:
+    if v is None:
+        return ""
+    return f"{'+' if v > 0 else ('-' if v < 0 else '')}${abs(v):,.2f}"
 
 
-def create_app(settings: Settings | None = None, db: DB | None = None, connectors=None) -> FastAPI:
+def _pct(v) -> str:
+    return "" if v is None else f"{v * 100:.1f}%"
+
+
+def _sign(v) -> str:
+    return "" if not v else ("pos" if v > 0 else "neg")
+
+
+def _secs(v) -> str:
+    return "n/a" if v is None else f"{v:,.0f}s"
+
+
+TEMPLATES.env.filters.update(money=_money, smoney=_smoney, pct=_pct, sign=_sign, secs=_secs)
+
+
+def _csv(text: str, name: str) -> Response:
+    return Response(
+        text,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+def create_app(
+    settings: Settings | None = None,
+    db: DB | None = None,
+    connectors=None,
+    ledger: Ledger | None = None,
+) -> FastAPI:
     s = settings or Settings()
     database = db or DB(s.db_path)
+    led = ledger or Ledger(s.ledger_path, s.paper_bankroll)
     risk = RiskManager(s, database)
     app = FastAPI(title="arb-engine", docs_url=None, redoc_url=None)
     app.state.balances = {}
 
-    @app.get("/", response_class=HTMLResponse)
-    def index(request: Request):
+    def context(request: Request) -> dict:
         with database.session() as ses:
             opps = list(
                 ses.scalars(select(Opportunity).order_by(Opportunity.last_seen.desc()).limit(300))
@@ -75,36 +80,53 @@ def create_app(settings: Settings | None = None, db: DB | None = None, connector
                 )
             )
             review = list(ses.scalars(select(ReviewItem).where(ReviewItem.status == "pending")))
-            trades = list(ses.scalars(select(PaperTrade).order_by(PaperTrade.ts.desc()).limit(500)))
-            orders = list(
-                ses.scalars(select(OrderRecord).order_by(OrderRecord.ts.desc()).limit(50))
-            )
-        series = pnl_series(trades)
-        totals = {k: (v[-1][1] if v else 0.0) for k, v in series.items()}
-        sources = {o.data_source for o in opps} | {t.data_source for t in trades}
+        v = views.build(led, database)
+        sources = {o.data_source for o in opps} | {r["data_source"] for r in v["rows"]}
         fixtures = "fixtures" in sources or s.data_source == "fixtures"
         source_label = "fixtures" if fixtures else ("live" if sources else "no data yet")
-        return TEMPLATES.TemplateResponse(
-            request,
-            "index.html",
-            {
-                "cfg": s.public_view(),
-                "mode": risk.mode_label(),
-                "live_lock": not safety.LIVE_TRADING_ENABLED,
-                "killed": risk.killed,
-                "live_ok": risk.live_allowed(),
-                "opps": opps,
-                "slips": slips,
-                "review": review,
-                "trades": trades[:100],
-                "orders": orders,
-                "chart": svg_chart(series),
-                "totals": totals,
-                "fixtures": fixtures,
-                "source_label": source_label,
-                "balances": app.state.balances,
-            },
-        )
+        return {
+            "cfg": s.public_view(),
+            "mode": risk.mode_label(),
+            "live_lock": not safety.LIVE_TRADING_ENABLED,
+            "killed": risk.killed,
+            "live_ok": risk.live_allowed(),
+            "opps": opps,
+            "slips": slips,
+            "review": review,
+            "rows": v["rows"],
+            "s": v["summary"],
+            "groups": v["groups"],
+            "stats": v["stats"],
+            "cum_svg": charts.cumulative_svg(v["cum"]),
+            "scatter_svg": charts.scatter_svg(v["scatter"]),
+            "fixtures": fixtures,
+            "source_label": source_label,
+            "balances": app.state.balances,
+            "now": datetime.now(UTC).strftime("%H:%M:%S"),
+        }
+
+    @app.get("/", response_class=HTMLResponse)
+    def index(request: Request):
+        return TEMPLATES.TemplateResponse(request, "index.html", context(request))
+
+    @app.get("/fragment", response_class=HTMLResponse)
+    def fragment(request: Request):
+        return TEMPLATES.TemplateResponse(request, "_content.html", context(request))
+
+    @app.get("/api/summary")
+    def api_summary():
+        return JSONResponse(led.summary())
+
+    @app.get("/export/blotter.csv")
+    def export_blotter():
+        rows = views.build(led, None, limit=100_000)["rows"]
+        return _csv(views.blotter_csv(rows), "blotter.csv")
+
+    @app.get("/export/{table}.csv")
+    def export_table(table: str):
+        if table not in {"ledger_entries", "legs", "settlements", "trades", "marks"}:
+            return JSONResponse({"error": "unknown table"}, status_code=404)
+        return _csv(views.table_csv(led, table), f"{table}.csv")
 
     @app.get("/api/opportunities")
     def api_opps():
@@ -183,4 +205,4 @@ def create_app(settings: Settings | None = None, db: DB | None = None, connector
 def serve(port: int = 8765, connectors=None) -> None:
     import uvicorn
 
-    uvicorn.run(create_app(connectors=connectors), host="127.0.0.1", port=port, log_level="info")
+    uvicorn.run(create_app(connectors=connectors), host="127.0.0.1", port=port, log_level="warning")

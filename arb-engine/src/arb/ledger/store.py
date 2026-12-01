@@ -353,9 +353,9 @@ class Ledger:
         unmarked = 0
         for tid in opened:
             vm, vb = self.trade_value(tid, marks)
-            if vm is None:
+            if vm is None:  # no current mark: carry at cost (zero unrealized) and flag it
                 unmarked += 1
-                vm = vb = 0.0
+                vm = vb = -self.entries_sum([tid])
             um += vm
             ub += vb
         cash = start + self.entries_sum()

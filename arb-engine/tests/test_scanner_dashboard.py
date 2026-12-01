@@ -78,3 +78,38 @@ def test_dashboard_renders_without_keys(setup):
     client.post("/kill/release")
     assert not s.kill_switch_file.exists()
     assert client.get("/api/opportunities").status_code == 200
+
+
+async def test_dashboard_blotter_ledger_and_exports(setup):
+    from arb.execution.broker import PaperBroker
+    from arb.execution.strategies import ExecPlan, ExLeg, taker_taker
+    from arb.ledger.store import Ledger
+    from arb.risk.manager import RiskManager
+    from tests.test_execution import Books
+
+    s, db = setup
+    led = Ledger(s.ledger_path, 10_000)
+    books = Books()
+    books.set("kalshi", "A", [(0.40, 500)], [(0.55, 100)])
+    books.set("polymarket_us", "B", [(0.45, 500)], [(0.52, 10)])
+    plan = ExecPlan(
+        "o1",
+        40,
+        [ExLeg("kalshi", "A", "yes", 0.45, 1), ExLeg("polymarket_us", "B", "yes", 0.48, 99)],
+        meta={"sport": "NBA", "game": "Bulls @ Knicks", "edge_gross": 0.07, "edge_net": 0.03},
+    )
+    risk = RiskManager(s, db, exposure_fn=led.exposure_24h)
+    tid = await taker_taker(plan, PaperBroker(books), risk, led)
+    client = TestClient(create_app(s, db, ledger=led))
+    html = client.get("/").text
+    assert 'class="badge PAPER"' in html and "LOCKED in code" in html
+    assert "Bulls @ Knicks" in html and tid in html and "unwind" in html
+    assert "#" in html and "asks at" in html  # book snapshot shown in the leg detail
+    frag = client.get("/fragment")
+    assert frag.status_code == 200 and "<html" not in frag.text and "Bulls @ Knicks" in frag.text
+    csv = client.get("/export/blotter.csv")
+    assert csv.headers["content-type"].startswith("text/csv") and tid in csv.text
+    led_csv = client.get("/export/ledger_entries.csv").text
+    assert "unwind_proceeds" in led_csv and "stake" in led_csv
+    assert client.get("/export/secrets.csv").status_code == 404
+    assert client.get("/api/summary").json()["trades"] == 1
