@@ -34,6 +34,7 @@ form{display:inline}
 <div class="bar">
   <h1>Arb Engine</h1>
   <span class="pill">mode: <b>{{ mode }}</b></span>
+  <span class="pill">live trading: <b>{{ 'LOCKED in code' if live_lock else 'UNLOCKED' }}</b></span>
   <span class="pill">data: <b>{{ source_label }}</b></span>
   <span class="pill">state: {{ cfg.state }}</span>
   <span class="pill">min net edge: {{ cfg.min_net_edge_pct }}%</span>

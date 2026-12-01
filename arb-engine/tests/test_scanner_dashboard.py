@@ -28,7 +28,7 @@ async def test_fixture_scan_end_to_end(setup):
     sc = Scanner(conns, s, db)
     st = await sc.scan_once()
     assert st["cross_venue_matches"] > 50  # real Kalshi + Polymarket US games match
-    assert st["data_source"] == "fixtures" and st["mode"] == "paper"
+    assert st["data_source"] == "fixtures" and st["mode"] == "PAPER"
     with db.session() as ses:
         assert ses.query(ScanSample).count() > 50
         opps = ses.query(Opportunity).all()

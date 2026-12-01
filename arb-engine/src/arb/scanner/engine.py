@@ -30,6 +30,7 @@ from arb.math.fees import FeeRegistry
 from arb.math.odds import decimal_to_american
 from arb.models import BinaryBook, Market, Quote
 from arb.risk.manager import RiskManager
+from arb.safety import mode_label
 from arb.storage.db import DB, BetSlip, Opportunity, PaperTrade, ReviewItem, ScanSample, now
 from arb.venues.base import TradingConnector, VenueConnector
 
@@ -114,7 +115,7 @@ class Scanner:
         from arb.execution.broker import ConnectorBroker
 
         trading = {k: v for k, v in self.c.items() if isinstance(v, TradingConnector)}
-        return ConnectorBroker(mode, trading)
+        return ConnectorBroker(mode, trading, paper=PaperBroker(self, self.fees))
 
     @property
     def data_source(self) -> str:
@@ -612,7 +613,7 @@ class Scanner:
             if isinstance(self.broker, PaperBroker):
                 stats["maker_updates"] = await poll_makers(self, self.broker, self.db, self.fees)
         stats["data_source"] = self.data_source
-        stats["mode"] = self.broker.mode
+        stats["mode"] = mode_label(self.broker.mode)
         return stats
 
     async def loop(

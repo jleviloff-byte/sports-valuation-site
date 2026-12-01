@@ -106,8 +106,11 @@ async def test_token_bucket_limits_rate():
     assert time.monotonic() - t0 >= 0.15
 
 
-async def test_polymarket_place_order_mock():
+async def test_polymarket_place_order_mock(monkeypatch):
+    from arb import safety
     from arb.config import Settings
+
+    monkeypatch.setattr(safety, "LIVE_TRADING_ENABLED", True)  # test the body mapping only
 
     s = Settings()
     seen = {}
@@ -151,8 +154,12 @@ async def test_polymarket_place_order_mock():
     assert r["fee"] == pytest.approx(0.05)
 
 
-async def test_polymarket_orders_blocked_by_default():
+async def test_polymarket_orders_blocked_by_default(monkeypatch):
+    from arb import safety
     from arb.config import Settings
+
+    # second gate: even with the code lock off, orders stay off unless allow_orders=True
+    monkeypatch.setattr(safety, "LIVE_TRADING_ENABLED", True)
 
     c = PolymarketUSConnector(Settings())
     c.signer = PolymarketSigner("kid", base64.b64encode(bytes(32)).decode())

@@ -105,14 +105,33 @@ async def test_caps_and_kill(env):
     assert (await taker_taker(small, PaperBroker(books), risk, db)).status == "filled"
 
 
-def test_live_gate(env):
+def test_live_gate(env, monkeypatch):
+    from arb import safety
+
     s, db, risk = env
     s.trading_mode = "live"
     assert risk.effective_mode() == "paper"
     s.live_confirmed_file.write_text("yes")
+    # every env/file gate passes, but the code lock still forces paper
+    assert safety.LIVE_TRADING_ENABLED is False
+    assert risk.effective_mode() == "paper"
+    ok, why = risk.live_allowed()
+    assert not ok and any("LIVE_TRADING_ENABLED" in w for w in why)
+    monkeypatch.setattr(safety, "LIVE_TRADING_ENABLED", True)  # only tests flip it
     assert risk.effective_mode() == "live"
     risk.engage_kill()
     assert risk.effective_mode() == "paper"
+
+
+def test_demo_needs_kalshi_key(env, monkeypatch):
+    s, db, risk = env
+    s.trading_mode = "demo"
+    monkeypatch.delenv("KALSHI_API_KEY_ID", raising=False)
+    assert risk.effective_mode() == "paper"
+    monkeypatch.setenv("KALSHI_API_KEY_ID", "kid")
+    monkeypatch.setenv("KALSHI_PRIVATE_KEY_PATH", "/nonexistent.pem")
+    s.kalshi_env = "demo"
+    assert risk.mode_label() == "DEMO"
 
 
 async def test_maker_taker_trade_through(env):

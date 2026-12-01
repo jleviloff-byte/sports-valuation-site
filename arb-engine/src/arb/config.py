@@ -26,6 +26,12 @@ def _f(name: str, default: float) -> float:
         return default
 
 
+def _live_flag() -> bool:
+    from arb import safety
+
+    return safety.LIVE_TRADING_ENABLED
+
+
 @dataclass
 class Settings:
     trading_mode: str = field(default_factory=lambda: os.getenv("TRADING_MODE", "paper").lower())
@@ -86,5 +92,6 @@ class Settings:
                 "polymarket_us": bool(self.polymarket_key_id and self.polymarket_secret),
             },
             "live_confirmed_file": self.live_confirmed_file.exists(),
+            "live_trading_enabled_in_code": _live_flag(),
             "kill_switch_engaged": self.kill_switch_file.exists(),
         }

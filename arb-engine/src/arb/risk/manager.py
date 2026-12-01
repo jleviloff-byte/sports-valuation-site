@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
 
+from arb import safety
 from arb.config import Settings
 from arb.storage.db import DB, PaperTrade, now
 
@@ -40,6 +41,8 @@ class RiskManager:
     # ----- mode gating -----
     def live_allowed(self) -> tuple[bool, list[str]]:
         why = []
+        if not safety.LIVE_TRADING_ENABLED:
+            why.append("LIVE_TRADING_ENABLED is False in code (src/arb/safety.py)")
         if self.s.trading_mode != "live":
             why.append("TRADING_MODE is not 'live'")
         if not self.s.live_confirmed_file.exists():
@@ -61,9 +64,18 @@ class RiskManager:
                     "live requested but blocked: %s. Falling back to paper.", "; ".join(why)
                 )
                 return "paper"
+        if mode == "demo" and not (self.s.kalshi_key_id and self.s.kalshi_private_key_path):
+            log.warning("DEMO requested but no Kalshi demo key is configured. Using PAPER.")
+            return "paper"
+        if mode == "demo" and self.s.kalshi_env != "demo":
+            log.warning("DEMO requires KALSHI_ENV=demo. Using PAPER.")
+            return "paper"
         if mode not in {"paper", "demo", "live"}:
             return "paper"
         return mode
+
+    def mode_label(self) -> str:
+        return safety.mode_label(self.effective_mode())
 
     # ----- caps -----
     def daily_exposure(self, mode: str) -> float:

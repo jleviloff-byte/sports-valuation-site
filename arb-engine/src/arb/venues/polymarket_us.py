@@ -21,6 +21,7 @@ from typing import Any
 
 import httpx
 
+from arb import safety
 from arb.config import Settings
 from arb.matching.rules import RuleSet, register
 from arb.models import BinaryBook, Event, Market, Outcome, PriceLevel, Quote, Venue, VenueKind
@@ -289,6 +290,10 @@ class PolymarketUSConnector(TradingConnector):
         }
 
     async def place_order(self, order: dict[str, Any]) -> dict[str, Any]:
+        # No sandbox exists: every Polymarket US order is a real-money order.
+        safety.assert_order_allowed(
+            "polymarket_us", safety.LIVE, order, "PolymarketUSConnector.place_order"
+        )
         path = "/v2/orders"
         headers = self._auth("POST", path) | {"Idempotency-Key": order["client_order_id"]}
         resp = await self.api.request("POST", path, json=self.order_body(order), headers=headers)

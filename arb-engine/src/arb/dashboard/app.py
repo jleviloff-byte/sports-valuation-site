@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 
+from arb import safety
 from arb.config import Settings
 from arb.risk.manager import RiskManager
 from arb.storage.db import DB, BetSlip, Opportunity, OrderRecord, PaperTrade, ReviewItem
@@ -88,7 +89,8 @@ def create_app(settings: Settings | None = None, db: DB | None = None, connector
             "index.html",
             {
                 "cfg": s.public_view(),
-                "mode": risk.effective_mode(),
+                "mode": risk.mode_label(),
+                "live_lock": not safety.LIVE_TRADING_ENABLED,
                 "killed": risk.killed,
                 "live_ok": risk.live_allowed(),
                 "opps": opps,

@@ -24,6 +24,7 @@ from typing import Any
 
 import httpx
 
+from arb import safety
 from arb.config import Settings
 from arb.matching.rules import RuleSet, register
 from arb.math.fees import KALSHI_V1, FeeRegistry
@@ -130,6 +131,10 @@ class KalshiConnector(TradingConnector):
     @property
     def has_keys(self) -> bool:
         return self.signer is not None
+
+    @property
+    def env_label(self) -> str:
+        return safety.DEMO if self.trade_url == DEMO_URL else safety.LIVE
 
     # ---------- public data ----------
     async def _get(self, path: str, params: Any = None, fixture: str | None = None):
@@ -331,6 +336,8 @@ class KalshiConnector(TradingConnector):
         }
 
     async def place_order(self, order: dict[str, Any]) -> dict[str, Any]:
+        env = safety.DEMO if self.trade_url == DEMO_URL else safety.LIVE
+        safety.assert_order_allowed("kalshi", env, order, "KalshiConnector.place_order")
         path = "/portfolio/events/orders"
         body = self.order_body(order)
         resp = await self.trade_http.request(

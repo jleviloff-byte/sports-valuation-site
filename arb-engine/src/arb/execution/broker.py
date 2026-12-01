@@ -12,6 +12,7 @@ import itertools
 import uuid
 from typing import Any, Protocol
 
+from arb import safety
 from arb.math.fees import FeeRegistry
 from arb.models import BinaryBook
 
@@ -112,15 +113,41 @@ class PaperBroker:
 
 
 class ConnectorBroker:
-    """Routes orders to a venue TradingConnector (demo or live)."""
+    """Routes orders to venue TradingConnectors.
 
-    def __init__(self, mode: str, connectors: dict[str, Any]):
+    demo: Kalshi orders go to the Kalshi demo exchange (play money). Venues without a sandbox
+          (Polymarket US) are simulated by the paper broker. Everything is labeled DEMO.
+    live: every order passes safety.assert_order_allowed first. With LIVE_TRADING_ENABLED
+          False (the only shipped value) each order raises LiveTradingLocked and is logged.
+    """
+
+    def __init__(self, mode: str, connectors: dict[str, Any], paper: PaperBroker | None = None):
         assert mode in {"demo", "live"}
         self.mode = mode
         self.connectors = connectors
+        self.paper = paper
+
+    def _route_demo(self, venue: str) -> Any | None:
+        conn = self.connectors.get(venue)
+        if conn is not None and getattr(conn, "env_label", safety.LIVE) == safety.DEMO:
+            return conn
+        return None
 
     async def place(self, order: dict[str, Any]) -> dict[str, Any]:
-        return await self.connectors[order["venue"]].place_order(order)
+        venue = order["venue"]
+        if self.mode == "live":
+            safety.assert_order_allowed(venue, safety.LIVE, order, "ConnectorBroker.place")
+            return await self.connectors[venue].place_order(order)
+        conn = self._route_demo(venue)
+        if conn is None:
+            if self.paper is None:
+                raise RuntimeError(f"DEMO: no sandbox for {venue} and no paper simulator")
+            res = await self.paper.place(order)
+            return dict(res, execution="simulated")
+        res = await conn.place_order(order)
+        return dict(res, execution="kalshi-demo")
 
     async def cancel(self, venue: str, order_id: str) -> dict[str, Any]:
+        if self.mode == "demo" and self._route_demo(venue) is None and self.paper:
+            return await self.paper.cancel(venue, order_id)
         return await self.connectors[venue].cancel_order(order_id)

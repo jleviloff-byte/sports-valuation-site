@@ -11,3 +11,4 @@ LIVE_CONFIRMED
 KILL_SWITCH
 *.pem
 *.key
+data/*.log

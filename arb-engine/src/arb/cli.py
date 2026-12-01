@@ -8,9 +8,11 @@ import json
 import logging
 import sys
 
+from arb import safety
 from arb.config import Settings
 from arb.math.fees import FeeRegistry
 from arb.risk.manager import RiskManager
+from arb.safety import mode_label
 from arb.storage.db import DB
 
 
@@ -51,8 +53,13 @@ async def _scan(args) -> None:
     db = DB(args.db or s.db_path)
     risk = RiskManager(s, db)
     mode = risk.effective_mode()
+    log = logging.getLogger("arb")
+    log.info("mode %s (LIVE_TRADING_ENABLED=%s)", mode_label(mode), safety.LIVE_TRADING_ENABLED)
     conns = build_connectors(
-        s, record=args.record, venues=args.venues, live_orders=(mode == "live")
+        s,
+        record=args.record,
+        venues=args.venues,
+        live_orders=(mode == "live" and safety.LIVE_TRADING_ENABLED),
     )
     sc = Scanner(conns, s, db, fees=FeeRegistry(state=s.state), execute=not args.no_exec)
     try:
@@ -124,7 +131,8 @@ def main(argv: list[str] | None = None) -> None:
             json.dumps(
                 {
                     **s.public_view(),
-                    "effective_mode": r.effective_mode(),
+                    "effective_mode": r.mode_label(),
+                    "LIVE_TRADING_ENABLED": safety.LIVE_TRADING_ENABLED,
                     "live_allowed": ok,
                     "live_blockers": why,
                 },
