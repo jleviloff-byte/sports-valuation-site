@@ -6,6 +6,7 @@ import asyncio
 import logging
 import random
 import time
+from collections import Counter
 
 import httpx
 
@@ -50,18 +51,22 @@ class VenueHTTP:
         self.client = httpx.AsyncClient(
             base_url=self.base_url, timeout=timeout, transport=transport
         )
+        self.stats: Counter[str] = Counter()  # requests, status codes, retries
 
     async def request(self, method: str, path: str, **kw) -> httpx.Response:
         attempt = 0
         while True:
             await self.bucket.acquire()
+            self.stats["requests"] += 1
             try:
                 resp = await self.client.request(method, path, **kw)
             except httpx.TransportError as e:
+                self.stats["transport_error"] += 1
                 if attempt >= self.max_retries:
                     raise
                 log.warning("transport error on %s %s: %s", method, path, type(e).__name__)
             else:
+                self.stats[str(resp.status_code)] += 1
                 if resp.status_code != 429 and resp.status_code < 500:
                     return resp
                 if attempt >= self.max_retries:

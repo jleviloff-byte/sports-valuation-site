@@ -100,7 +100,11 @@ async def settle(ledger: Ledger, results: ResultSource) -> dict[str, int]:
 def bid_value(book, side: str, qty: int, fee_model) -> tuple[float, int]:
     """Proceeds from selling qty now (walk bids, minus taker fee per level)."""
     left, val = qty, 0.0
-    for lv in book.bids(side):
+    bids = book.bids(side)
+    if bids and all(lv.size <= 0 for lv in bids):  # top of book only (listing): no depth
+        p = bids[0].price
+        return qty * p - fee_model.exchange_fee(qty, p), qty
+    for lv in bids:
         if left <= 0:
             break
         take = int(min(left, lv.size))
@@ -128,11 +132,14 @@ async def mark_to_market(
             prev = last.get((t["trade_id"], *key))
             if prev is not None and prev["qty"] == qty and prev["marked_at"] > cutoff:
                 continue
-            try:
-                book = await books.get_book(key[0], key[1])
-            except Exception as e:  # noqa: BLE001
-                log.warning("mark book failed %s: %s", key, type(e).__name__)
-                continue
+            peek = getattr(books, "peek_book", None)
+            book = peek(key[0], key[1]) if peek else None  # this cycle's book, no request
+            if book is None:
+                try:
+                    book = await books.get_book(key[0], key[1])
+                except Exception as e:  # noqa: BLE001
+                    log.warning("mark book failed %s: %s", key, type(e).__name__)
+                    continue
             bid, ask = book.best_bid(key[2]), book.best_ask(key[2])
             if bid is None and ask is None:
                 continue

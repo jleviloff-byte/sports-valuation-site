@@ -6,8 +6,11 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import statistics
+import time
+from collections import Counter, deque
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from itertools import product
 from typing import Any
 
@@ -33,11 +36,13 @@ from arb.math.odds import decimal_to_american
 from arb.models import BinaryBook, Market, Quote
 from arb.risk.manager import RiskManager
 from arb.safety import mode_label
-from arb.storage.db import DB, BetSlip, Opportunity, ReviewItem, ScanSample, now
+from arb.storage.db import DB, BetSlip, Opportunity, ReviewItem, ScanCycle, ScanSample, now
 from arb.venues.base import TradingConnector, VenueConnector
+from arb.venues.http import VenueHTTP
 
 log = logging.getLogger(__name__)
 EXCHANGES = {"kalshi", "polymarket_us"}
+LOOKBACK_H = 4.0  # a game that started up to 4h ago counts as in progress while its market is open
 MIN_GROSS = 1e-6  # a sum of exactly 1.00 can come out as +1e-16 in floats; that is not an edge
 
 
@@ -90,6 +95,7 @@ class Scanner:
         budget: float | None = None,
         execute: bool = True,
         recorder=None,
+        window_min: float | None = None,
     ):
         self.c = connectors
         self.s = settings
@@ -109,6 +115,13 @@ class Scanner:
         )
         self.cycles = 0
         self.settle_every = 5
+        self.window_min = window_min
+        self.period_s: float | None = None
+        self.cycle_hist: deque[float] = deque(maxlen=20)
+        self.stale_rejected = 0
+        self.stale_quotes_skipped = 0
+        self._cycle_t0 = time.monotonic()
+        self._window_counts: dict[str, int] = {}
         self.risk.exposure_fn = self.rec.exposure_24h
         self.broker: Broker = self._make_broker()
         self.last_stats: dict[str, Any] = {}
@@ -151,25 +164,41 @@ class Scanner:
         return "fixtures" if any(fx) else "live"
 
     # ----- gather -----
+    def in_window(self, m: EventMatch, at: datetime | None = None) -> bool:
+        """Game in progress (started within LOOKBACK_H) or starting within window_min."""
+        if self.window_min is None:
+            return True
+        at = at or datetime.now(UTC)
+        poly = m.members.get("polymarket_us")  # exact start time; Kalshi's is estimated
+        start = (poly.start_time if poly else m.start_time).astimezone(UTC)
+        return at - timedelta(hours=LOOKBACK_H) <= start <= at + timedelta(minutes=self.window_min)
+
     async def gather(self) -> list[CanonMarket]:
-        events, per_venue_events = [], {}
-        for key, conn in self.c.items():
+        async def listing(key: str, conn) -> list:
             try:
-                evs = await conn.list_events()
-            except Exception as e:
+                return await conn.list_events()
+            except Exception as e:  # noqa: BLE001
                 log.warning("%s list_events failed: %s", key, type(e).__name__)
-                evs = []
-            per_venue_events[key] = evs
-            events.extend(evs)
+                return []
+
+        keys = list(self.c)
+        res = await asyncio.gather(*(listing(k, self.c[k]) for k in keys))
+        per_venue_events = dict(zip(keys, res, strict=True))
+        events = [e for r in res for e in r]
         matches = match_events(events, anchor_venue="odds_api")
+        cross_all = [m for m in matches if len(m.members) > 1]
+        matches = [m for m in matches if len(m.members) < 2 or self.in_window(m)]
         cross = [m for m in matches if len(m.members) > 1]
-        for key, conn in self.c.items():
-            if hasattr(conn, "prefetch"):
-                evs = [m.members[key] for m in cross if key in m.members]
-                try:
-                    await conn.prefetch(evs)
-                except Exception as e:  # noqa: BLE001
-                    log.warning("%s prefetch failed: %s", key, type(e).__name__)
+
+        async def prefetch(key: str, conn) -> None:
+            evs = [m.members[key] for m in cross if key in m.members]
+            try:
+                await conn.prefetch(evs)
+            except Exception as e:  # noqa: BLE001
+                log.warning("%s prefetch failed: %s", key, type(e).__name__)
+
+        await asyncio.gather(*(prefetch(k, c) for k, c in self.c.items() if hasattr(c, "prefetch")))
+        self._window_counts = {"games_all": len(cross_all), "games_in_window": len(cross)}
         cms: dict[tuple, CanonMarket] = {}
         for m in matches:
             if len(m.members) < 2:
@@ -196,6 +225,7 @@ class Scanner:
             "events_per_venue": {k: len(v) for k, v in per_venue_events.items()},
             "matches": len(matches),
             "cross_venue_matches": sum(1 for m in matches if len(m.members) > 1),
+            **self._window_counts,
             "markets": len(cms),
         }
         return list(cms.values())
@@ -317,9 +347,29 @@ class Scanner:
         )
 
     async def refine(self, cands: list[Candidate]) -> list[Candidate]:
-        """Re-price gross-positive candidates on fresh full-depth books before sizing."""
+        """Re-price gross-positive candidates on fresh full-depth books before sizing.
+
+        All needed books are fetched in parallel; each venue's token bucket keeps the rate.
+        A failed fetch leaves the older cached book (with its old timestamp), which the
+        stale-price check then rejects.
+        """
+        keys = {
+            (r.venue, r.exchange_market_id)
+            for c in cands
+            if c.result.gross_edge > MIN_GROSS
+            for r in c.refs
+            if r.venue in EXCHANGES
+        }
+
+        async def fetch(k):
+            try:
+                return k, await self.get_book(*k)
+            except Exception as e:  # noqa: BLE001
+                log.warning("book refresh failed %s: %s", k, type(e).__name__)
+                return k, None
+
+        refreshed = dict(await asyncio.gather(*(fetch(k) for k in keys)))
         out = []
-        refreshed: dict[tuple[str, str], BinaryBook] = {}
         for c in cands:
             if c.result.gross_edge <= MIN_GROSS:
                 out.append(c)
@@ -329,14 +379,7 @@ class Scanner:
                 if r.venue not in EXCHANGES:
                     new_refs.append(r)
                     continue
-                k = (r.venue, r.exchange_market_id)
-                if k not in refreshed:
-                    try:
-                        refreshed[k] = await self.get_book(*k)
-                    except Exception as e:  # noqa: BLE001
-                        log.warning("book refresh failed %s: %s", k, type(e).__name__)
-                        refreshed[k] = None  # type: ignore[assignment]
-                book = refreshed[k]
+                book = refreshed.get((r.venue, r.exchange_market_id))
                 asks = book.asks(r.side) if book else []
                 if not asks or not 0 < asks[0].price < 1:
                     break
@@ -346,6 +389,7 @@ class Scanner:
                         "best_ask": asks[0].price,
                         "decimal_odds": 1.0 / asks[0].price,
                         "best_bid": book.best_bid(r.side),
+                        "ts": book.ts,
                     }
                 )
                 new_refs.append(
@@ -356,6 +400,42 @@ class Scanner:
             legs = [self._leg(r) for r in new_refs]
             c.refs, c.result = new_refs, find_arb(legs, budget=self.budget)
             out.append(c)
+        return out
+
+    # ----- price age -----
+    @property
+    def stale_after_s(self) -> float:
+        """One full scan cycle: median of recent measured cycles (period if none yet)."""
+        if self.cycle_hist:
+            return max(statistics.median(self.cycle_hist), 1.0)
+        return self.period_s or 60.0
+
+    def price_age_s(self, r: QuoteRef, at: datetime | None = None) -> float:
+        at = at or datetime.now(UTC)
+        ts = r.quote.ts if r.quote.ts.tzinfo else r.quote.ts.replace(tzinfo=UTC)
+        return (at - ts).total_seconds()
+
+    def is_stale(self, refs: list[QuoteRef]) -> bool:
+        # A price fetched at the start of this scan is never older than this scan.
+        lim = max(self.stale_after_s, time.monotonic() - self._cycle_t0)
+        return any(self.price_age_s(r) > lim for r in refs)
+
+    def peek_book(self, venue: str, market_id: str) -> BinaryBook | None:
+        conn = self.c.get(venue)
+        return (
+            conn.peek_book(market_id) if conn is not None and hasattr(conn, "peek_book") else None
+        )
+
+    def _http_totals(self) -> dict[str, Counter]:
+        out: dict[str, Counter] = {}
+        for key, conn in self.c.items():
+            tot: Counter = Counter()
+            seen = set()
+            for v in vars(conn).values():
+                if isinstance(v, VenueHTTP) and id(v) not in seen:
+                    seen.add(id(v))
+                    tot.update(v.stats)
+            out[key] = tot
         return out
 
     # ----- persist -----
@@ -567,6 +647,9 @@ class Scanner:
                         continue
                     if rm.venue == rt.venue or rt.quote.best_ask is None:
                         continue
+                    if self.is_stale([rm, rt]):
+                        self.stale_quotes_skipped += 1
+                        continue
                     ok, _ = compare_rules(
                         [rm.market.rules_key, rt.market.rules_key], league=cm.match.league
                     )
@@ -635,12 +718,23 @@ class Scanner:
 
     # ----- loop -----
     async def scan_once(self) -> dict[str, Any]:
+        t0 = self._cycle_t0 = time.monotonic()
+        http0 = self._http_totals()
         if self.risk.killed:
             log.warning("kill switch engaged: scanning only, no execution")
         cms = await self.gather()
         self._last_cms = cms
+        self.stale_rejected = 0
+        self.stale_quotes_skipped = 0
         cands = [c for cm in cms for c in self.candidates(cm)]
         cands = await self.refine(cands)
+        fresh = []
+        for c in cands:
+            if c.result.gross_edge > MIN_GROSS and self.is_stale(c.refs):
+                self.stale_rejected += 1
+                continue
+            fresh.append(c)
+        cands = fresh
         saved = self.persist(cands)
         samples = self.sample(cms)
         stats: dict[str, Any] = dict(self.last_stats)
@@ -664,21 +758,74 @@ class Scanner:
                 if k in {"cash", "equity_bid", "realized_pnl", "open_trades"}
             }
         self.cycles += 1
+        cycle = time.monotonic() - t0
+        self.cycle_hist.append(cycle)
+        http1 = self._http_totals()
+        delta = {
+            k: {c: http1[k][c] - http0.get(k, Counter())[c] for c in ("requests", "429")}
+            for k in http1
+        }
+        stats["cycle_s"] = round(cycle, 2)
+        stats["stale_after_s"] = round(self.stale_after_s, 1)
+        stats["stale_rejected"] = self.stale_rejected
+        stats["stale_maker_quotes_skipped"] = self.stale_quotes_skipped
+        stats["http"] = delta
+        self.record_cycle(cycle, delta, stats)
+        log.info(
+            "scan cycle %.1fs | games in window %s/%s | candidates %s | stale rejected %s "
+            "(+%s maker quotes) | "
+            "polymarket 429s %s/%s req | kalshi 429s %s/%s req",
+            cycle,
+            stats.get("games_in_window"),
+            stats.get("games_all"),
+            stats.get("candidates"),
+            self.stale_rejected,
+            self.stale_quotes_skipped,
+            delta.get("polymarket_us", {}).get("429", 0),
+            delta.get("polymarket_us", {}).get("requests", 0),
+            delta.get("kalshi", {}).get("429", 0),
+            delta.get("kalshi", {}).get("requests", 0),
+        )
         stats["data_source"] = self.data_source
         stats["mode"] = mode_label(self.broker.mode)
         return stats
 
+    def record_cycle(self, cycle: float, delta: dict, stats: dict) -> None:
+        with self.db.session() as s:
+            s.add(
+                ScanCycle(
+                    cycle_s=round(cycle, 3),
+                    period_s=self.period_s,
+                    games_in_window=stats.get("games_in_window", 0) or 0,
+                    candidates=stats.get("candidates", 0) or 0,
+                    stale_rejected=self.stale_rejected,
+                    stale_quotes_skipped=self.stale_quotes_skipped,
+                    stale_after_s=round(self.stale_after_s, 2),
+                    poly_requests=delta.get("polymarket_us", {}).get("requests", 0),
+                    poly_429=delta.get("polymarket_us", {}).get("429", 0),
+                    kalshi_requests=delta.get("kalshi", {}).get("requests", 0),
+                    kalshi_429=delta.get("kalshi", {}).get("429", 0),
+                    window_min=self.window_min,
+                )
+            )
+            s.commit()
+
     async def loop(
         self, interval_s: float = 30.0, duration_s: float | None = None, on_cycle=None
     ) -> None:
-        start = asyncio.get_event_loop().time()
+        """Start a scan every `interval_s` seconds (a period, not a sleep). If a scan takes
+        longer than the period, the next one starts right away."""
+        self.period_s = interval_s
+        loop = asyncio.get_event_loop()
+        start = loop.time()
         while True:
+            t = loop.time()
             try:
                 st = await self.scan_once()
                 if on_cycle:
                     on_cycle(st)
             except Exception:
                 log.exception("scan cycle failed")
-            if duration_s and asyncio.get_event_loop().time() - start >= duration_s:
+            if duration_s and loop.time() - start >= duration_s:
                 break
-            await asyncio.sleep(interval_s)
+            await asyncio.sleep(max(0.0, interval_s - (loop.time() - t)))

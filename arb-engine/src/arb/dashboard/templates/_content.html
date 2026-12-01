@@ -22,6 +22,14 @@
   <div class="tile"><span>Net P&amp;L (bid)</span><b class="{{ s.net_pnl_bid|sign }}">{{ s.net_pnl_bid|smoney }}</b><span>mid {{ s.net_pnl_mid|smoney }}</span></div>
 </div>
 
+{% set h = health %}
+<div class="tiles">
+  <div class="tile"><span>Scan cycle median / p90</span><b>{{ h.median|secs1 }} / {{ h.p90|secs1 }}</b><span>last {{ h.last|secs1 }} · {{ h.n }} scans</span></div>
+  <div class="tile"><span>Polymarket 429s</span><b>{{ h.poly_429 or 0 }}</b><span>of {{ h.poly_req or 0 }} requests · last scan {{ h.last_poly_429 or 0 }} · Kalshi {{ h.kalshi_429 or 0 }}</span></div>
+  <div class="tile"><span>Rejected: stale price</span><b>{{ h.stale_rejected or 0 }}</b><span>+{{ h.stale_quotes or 0 }} maker quotes skipped · limit {{ h.stale_after_s|secs1 }}</span></div>
+  <div class="tile"><span>Games scanned</span><b>{{ h.games_in_window if h.n else 'n/a' }}</b><span>{{ 'in progress or starting within ' ~ (h.window_min|int) ~ 'm' if h.window_min else 'all games' }}</span></div>
+</div>
+
 <nav class="tabs">
   <a href="#blotter" data-tab="blotter">Blotter</a><a href="#pnl" data-tab="pnl">P&amp;L ledger</a><a href="#charts" data-tab="charts">Charts</a><a href="#stats" data-tab="stats">Stats</a><a href="#opps" data-tab="opps">Opportunities</a><a href="#manual" data-tab="manual">Bet slips &amp; review</a><a href="#config" data-tab="config">Config</a>
 </nav>

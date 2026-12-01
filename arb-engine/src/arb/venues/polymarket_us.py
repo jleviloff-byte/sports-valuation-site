@@ -15,6 +15,7 @@ Docs (checked 2026-12-01, details in docs/research/03_prediction_markets.md):
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -104,6 +105,13 @@ class PolymarketUSConnector(TradingConnector):
         self.record = record
         self.using_fixtures = self.s.data_source == "fixtures"
         self.http = http or VenueHTTP(GATEWAY, rate_per_s=4.0, burst=4)
+        # /book is rate-limited far below the documented 25 req/s (measured 2026-12-01: most
+        # requests 429 even at one per 2-3s). Fail fast instead of backing off for seconds,
+        # and price the scan from the events listing; /book is only fetched for candidates.
+        self.book_http = (
+            VenueHTTP(GATEWAY, rate_per_s=1.0, burst=2, max_retries=0) if http is None else http
+        )
+        self._listing_ts: dict[str, datetime] = {}
         self.api = VenueHTTP(API, rate_per_s=8.0, burst=8)
         self.signer: PolymarketSigner | None = None
         if self.s.polymarket_key_id and self.s.polymarket_secret:
@@ -118,10 +126,10 @@ class PolymarketUSConnector(TradingConnector):
     def has_keys(self) -> bool:
         return self.signer is not None
 
-    async def _get(self, path: str, params: Any = None, fixture: str | None = None):
+    async def _get(self, path: str, params: Any = None, fixture: str | None = None, client=None):
         if not self.using_fixtures:
             try:
-                data = await self.http.get_json(path, params=params)
+                data = await (client or self.http).get_json(path, params=params)
                 if self.record and fixture:
                     fixtures.record("polymarket_us", fixture, data)
                 return data
@@ -134,13 +142,16 @@ class PolymarketUSConnector(TradingConnector):
         return fixtures.load("polymarket_us", fixture) if fixture else None
 
     async def list_events(self) -> list[Event]:
-        out: list[Event] = []
+        """All leagues in parallel (one listing request each; the gateway bucket paces them)."""
         now = datetime.now(UTC)
-        for league in self.leagues:
+
+        async def one(league: str) -> list[Event]:
             slug = LEAGUES[league]
             data = await self._get(
                 f"/v2/leagues/{slug}/events", params={"limit": 100}, fixture=f"events_{slug}"
             )
+            fetched = datetime.now(UTC)
+            out: list[Event] = []
             for ev in (data or {}).get("events", []):
                 for m in ev.get("markets", []):
                     if m.get("sportsMarketTypeV2") != MONEYLINE or m.get("closed"):
@@ -159,6 +170,7 @@ class PolymarketUSConnector(TradingConnector):
                     home = by_order.get("home", sides[1])
                     away = by_order.get("away", sides[0])
                     self._markets[m["slug"]] = m
+                    self._listing_ts[m["slug"]] = fetched
                     out.append(
                         Event(
                             venue="polymarket_us",
@@ -170,7 +182,10 @@ class PolymarketUSConnector(TradingConnector):
                             title=ev.get("title", m["slug"]),
                         )
                     )
-        return out
+            return out
+
+        res = await asyncio.gather(*(one(lg) for lg in self.leagues))
+        return [e for r in res for e in r]
 
     def long_team(self, slug: str) -> str:
         m = self._markets[slug]
@@ -198,7 +213,15 @@ class PolymarketUSConnector(TradingConnector):
             market_id=slug,
             yes_bids=[PriceLevel(price=yes_bid, size=0)] if 0 < yes_bid < 1 else [],
             no_bids=[PriceLevel(price=round(1 - yes_ask, 6), size=0)],
+            ts=self._listing_ts.get(slug) or datetime.now(UTC),
         )
+
+    def peek_book(self, slug: str) -> BinaryBook | None:
+        """Freshest book already in memory (full book or listing top of book), no request."""
+        full, lst = self._books.get(slug), self.listing_book(slug)
+        if full is None or (lst is not None and lst.ts > full.ts):
+            return lst
+        return full
 
     async def get_markets(self, event: Event) -> list[Market]:
         m = self._markets.get(event.venue_event_id)
@@ -223,7 +246,9 @@ class PolymarketUSConnector(TradingConnector):
     async def get_book(self, market_id: str) -> BinaryBook:
         if self.using_fixtures and market_id in self._books:
             return self._books[market_id]
-        data = await self._get(f"/v1/markets/{market_id}/book", fixture=f"book_{market_id}")
+        data = await self._get(
+            f"/v1/markets/{market_id}/book", fixture=f"book_{market_id}", client=self.book_http
+        )
         if data:
             self._books[market_id] = parse_book(market_id, data)
         return self._books.get(market_id) or BinaryBook(venue="polymarket_us", market_id=market_id)
@@ -232,9 +257,12 @@ class PolymarketUSConnector(TradingConnector):
         slug = market.venue_market_id
         team = market.outcomes[0].key
         book = self._books.get(slug)
+        lst = self.listing_book(slug)
+        if book is not None and lst is not None and lst.ts > book.ts:
+            book = None  # the listing is newer than the cached full book: use the listing
         depth_known = book is not None
         if book is None:
-            book = self.listing_book(slug)
+            book = lst
         if book is None:
             book = await self.get_book(slug)
             depth_known = True
@@ -372,5 +400,7 @@ class PolymarketUSConnector(TradingConnector):
         return [dict(v, slug=k) for k, v in pos.items()] if isinstance(pos, dict) else pos
 
     async def aclose(self) -> None:
+        if self.book_http is not self.http:
+            await self.book_http.aclose()
         await self.http.aclose()
         await self.api.aclose()

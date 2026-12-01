@@ -158,7 +158,7 @@ Both legs are on exchanges, so gains and losses land in the same tax bucket. Tax
 
 ## 7. What would change the verdict
 
-- **Evening run (6 to 11pm CT), new engine and ledger.** Taker-taker becomes worth demo testing if NBA or NHL in-play edges after fees appear more than a few times a night, last longer than one cycle at 30s polling, and Strategy A hedges more often than it unwinds. Command: `.venv/bin/arb run --paper --dashboard --interval 30 --duration 18000`, then `.venv/bin/arb settle` the next day.
+- **Evening run (6 to 11pm CT), new engine and ledger.** Taker-taker becomes worth demo testing if NBA or NHL in-play edges after fees appear more than a few times a night, last longer than one cycle at 30s polling, and Strategy A hedges more often than it unwinds. Command: `.venv/bin/arb run --paper --dashboard --duration 18000`, then `.venv/bin/arb settle` the next day.
 - **Kalshi demo test of Strategy B.** Real queue position and real fills, which no public data can simulate.
 - **WebSocket feeds.** Needed to measure arbs that last under a minute; this needs keys.
 

@@ -39,10 +39,16 @@ def _sign(v) -> str:
 
 
 def _secs(v) -> str:
-    return "n/a" if v is None else f"{v:,.0f}s"
+    return f"{v:,.0f}s" if isinstance(v, int | float) else "n/a"
 
 
-TEMPLATES.env.filters.update(money=_money, smoney=_smoney, pct=_pct, sign=_sign, secs=_secs)
+def _secs1(v) -> str:
+    return f"{v:,.1f}s" if isinstance(v, int | float) else "n/a"
+
+
+TEMPLATES.env.filters.update(
+    money=_money, smoney=_smoney, pct=_pct, sign=_sign, secs=_secs, secs1=_secs1
+)
 
 
 def _csv(text: str, name: str) -> Response:
@@ -97,6 +103,7 @@ def create_app(
             "s": v["summary"],
             "groups": v["groups"],
             "stats": v["stats"],
+            "health": views.scan_health(database),
             "cum_svg": charts.cumulative_svg(v["cum"]),
             "scatter_svg": charts.scatter_svg(v["scatter"]),
             "fixtures": fixtures,

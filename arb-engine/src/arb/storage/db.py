@@ -124,6 +124,26 @@ class ScanSample(Base):
     data_source: Mapped[str] = mapped_column(String, default="live")
 
 
+class ScanCycle(Base):
+    """One row per scan: cycle time, request and 429 counts, stale-price rejections."""
+
+    __tablename__ = "scan_cycles"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+    cycle_s: Mapped[float] = mapped_column(Float)
+    period_s: Mapped[float | None] = mapped_column(Float, nullable=True)
+    games_in_window: Mapped[int] = mapped_column(Integer, default=0)
+    candidates: Mapped[int] = mapped_column(Integer, default=0)
+    stale_rejected: Mapped[int] = mapped_column(Integer, default=0)
+    stale_quotes_skipped: Mapped[int] = mapped_column(Integer, default=0)
+    stale_after_s: Mapped[float] = mapped_column(Float, default=0.0)
+    poly_requests: Mapped[int] = mapped_column(Integer, default=0)
+    poly_429: Mapped[int] = mapped_column(Integer, default=0)
+    kalshi_requests: Mapped[int] = mapped_column(Integer, default=0)
+    kalshi_429: Mapped[int] = mapped_column(Integer, default=0)
+    window_min: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
 class AuditLog(Base):
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

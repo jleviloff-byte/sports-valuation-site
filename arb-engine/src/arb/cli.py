@@ -16,6 +16,8 @@ from arb.risk.manager import RiskManager
 from arb.safety import mode_label
 from arb.storage.db import DB
 
+WINDOW_MIN = 60.0  # paper default: games in progress or starting within the next hour
+
 
 def build_connectors(
     s: Settings, record: bool = False, venues: list[str] | None = None, live_orders: bool = False
@@ -64,7 +66,15 @@ async def _scan(args) -> None:
         venues=args.venues,
         live_orders=(mode == "live" and safety.LIVE_TRADING_ENABLED),
     )
-    sc = Scanner(conns, s, db, fees=FeeRegistry(state=s.state), execute=not args.no_exec)
+    window = None if (args.all_games or not args.paper) else WINDOW_MIN
+    sc = Scanner(
+        conns,
+        s,
+        db,
+        fees=FeeRegistry(state=s.state),
+        execute=not args.no_exec,
+        window_min=window,
+    )
     try:
         if args.once or not args.loop:
             _print(await sc.scan_once())
@@ -91,7 +101,8 @@ async def _run(args) -> None:
     db = DB(args.db or s.db_path)
     mode = RiskManager(s, db).effective_mode()
     conns = build_connectors(s, venues=args.venues, live_orders=False)
-    sc = Scanner(conns, s, db, fees=FeeRegistry(state=s.state))
+    window = None if args.all_games else WINDOW_MIN
+    sc = Scanner(conns, s, db, fees=FeeRegistry(state=s.state), window_min=window)
     tasks = [asyncio.create_task(sc.loop(args.interval, args.duration, on_cycle=_print))]
     server = None
     if args.dashboard:
@@ -156,17 +167,27 @@ def main(argv: list[str] | None = None) -> None:
     sc.add_argument("--duration", type=float, default=None, help="seconds, for --loop")
     sc.add_argument("--venues", nargs="*", default=None)
     sc.add_argument("--db", default=None)
+    sc.add_argument(
+        "--all-games",
+        action="store_true",
+        help="scan every listed game (default with --paper: in progress or starting within 60m)",
+    )
     sc.add_argument("--ledger", default=None, help="ledger path (default data/ledger.db)")
     r = sub.add_parser("run", help="paper scanner loop, optionally with the dashboard")
     r.add_argument("--paper", action="store_true", help="force paper mode (default anyway)")
     r.add_argument("--dashboard", action="store_true", help="serve the dashboard on 127.0.0.1")
     r.add_argument("--port", type=int, default=8765)
-    r.add_argument("--interval", type=float, default=45.0)
+    r.add_argument("--interval", type=float, default=15.0, help="seconds between scan starts")
     r.add_argument(
         "--duration", type=float, default=None, help="seconds; default runs until Ctrl-C"
     )
     r.add_argument("--venues", nargs="*", default=None)
     r.add_argument("--db", default=None)
+    r.add_argument(
+        "--all-games",
+        action="store_true",
+        help="scan every listed game (default: in progress or starting within 60m)",
+    )
     r.add_argument("--ledger", default=None)
     k = sub.add_parser("kill", help="engage kill switch and cancel all open orders")
     k.add_argument("--release", action="store_true")

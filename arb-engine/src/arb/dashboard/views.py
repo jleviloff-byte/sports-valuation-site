@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import select
 
 from arb.ledger.store import CLOSED, OPEN, Ledger
-from arb.storage.db import DB, Opportunity, ScanSample
+from arb.storage.db import DB, Opportunity, ScanCycle, ScanSample
 
 
 def pct(xs: list[float], p: float) -> float | None:
@@ -308,3 +308,28 @@ def table_csv(ledger: Ledger, table: str) -> str:
         for r in rows:
             w.writerow(list(r))
     return buf.getvalue()
+
+
+def scan_health(db: DB, last_n: int = 200) -> dict[str, Any]:
+    """Cycle time (median, p90), 429s and stale-price rejections over the last scans."""
+    with db.session() as s:
+        rows = list(s.scalars(select(ScanCycle).order_by(ScanCycle.id.desc()).limit(last_n)))
+    if not rows:
+        return {"n": 0}
+    cyc = [r.cycle_s for r in rows]
+    return {
+        "n": len(rows),
+        "median": pct(cyc, 0.5),
+        "p90": pct(cyc, 0.9),
+        "last": rows[0].cycle_s,
+        "poly_429": sum(r.poly_429 for r in rows),
+        "poly_req": sum(r.poly_requests for r in rows),
+        "kalshi_429": sum(r.kalshi_429 for r in rows),
+        "stale_rejected": sum(r.stale_rejected for r in rows),
+        "stale_quotes": sum(r.stale_quotes_skipped or 0 for r in rows),
+        "last_poly_429": rows[0].poly_429,
+        "stale_after_s": rows[0].stale_after_s,
+        "games_in_window": rows[0].games_in_window,
+        "window_min": rows[0].window_min,
+        "since": rows[-1].ts,
+    }

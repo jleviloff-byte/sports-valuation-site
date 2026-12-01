@@ -241,7 +241,14 @@ class PaperBroker:
                     eat = min(r.queue_ahead, qty)
                     r.queue_ahead -= eat
                     fill(qty - eat, "trade_at_price_after_queue", t["id"])
-        # (b) opposite side moved strictly through our price
+        # (b) opposite side moved strictly through our price. Check the in-memory book first
+        # (no request); fetch the full book only when it shows a possible fill.
+        peek = getattr(self.books, "peek_book", None)
+        top = peek(r.venue, r.market_id) if peek else None
+        if top is not None:
+            ask = top.best_ask(r.side)
+            if ask is None or ask >= r.price - EPS:
+                return self._done(order_id, new)
         if r.remaining > 0:
             book = await self.fresh_book(r.venue, r.market_id)
             own = book.bids(r.side)
@@ -253,7 +260,11 @@ class PaperBroker:
                 take = int(min(q, r.remaining))
                 fill(take, "book_through", f"ask {p:.4f}")
                 self._take(key, take)
-        if r.remaining <= 0:
+        return self._done(order_id, new)
+
+    def _done(self, order_id: str, new: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        r = self.resting.get(order_id)
+        if r is not None and r.remaining <= 0:
             self.resting.pop(order_id, None)
         return new
 

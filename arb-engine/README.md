@@ -48,7 +48,7 @@ Paper scanner plus dashboard, one command (Kalshi + Polymarket US public data, n
 .venv/bin/arb run --paper --dashboard
 ```
 
-Open http://127.0.0.1:8765. Stop with Ctrl-C. Options: `--interval 30` (seconds between scans), `--duration 18000` (stop after 5 hours), `--port`.
+Open http://127.0.0.1:8765. Stop with Ctrl-C. By default it scans only games in progress or starting within 60 minutes; `--all-games` scans everything listed. Options: `--interval 15` (seconds between scan starts; default 15), `--duration 18000` (stop after 5 hours), `--port`. Every scan logs its cycle time, Polymarket 429s and stale-price rejections; the dashboard shows median and p90 cycle time.
 
 Settle paper positions whose games have finished (the scanner also does this every 5 cycles):
 

@@ -16,6 +16,7 @@ Rate limits are token buckets (Basic: 200 read / 100 write tokens/s, 10 tokens p
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from dataclasses import replace
@@ -169,9 +170,10 @@ class KalshiConnector(TradingConnector):
         return model
 
     async def list_events(self) -> list[Event]:
-        out: list[Event] = []
+        """All series in parallel; the data bucket (10 req/s) paces the requests."""
         now = datetime.now(UTC)
-        for league in self.leagues:
+
+        async def one(league: str) -> list[Event]:
             series = SERIES[league]
             markets, cursor, pages = [], None, 0
             while True:
@@ -193,6 +195,7 @@ class KalshiConnector(TradingConnector):
                 self._markets[m["ticker"]] = m
                 if self.fees is not None and fee_model is not None:
                     self.fees.market_overrides[("kalshi", m["ticker"])] = fee_model
+            out: list[Event] = []
             for et, ms in by_event.items():
                 ev = self._event_from(league, et, ms)
                 if ev is None:
@@ -203,7 +206,10 @@ class KalshiConnector(TradingConnector):
                     continue
                 self._event_markets[et] = [m["ticker"] for m in ms]
                 out.append(ev)
-        return out
+            return out
+
+        res = await asyncio.gather(*(one(lg) for lg in self.leagues))
+        return [e for r in res for e in r]
 
     def _event_from(self, league: str, et: str, ms: list[dict]) -> Event | None:
         if len(ms) != 2:
@@ -240,16 +246,22 @@ class KalshiConnector(TradingConnector):
         return m.get("yes_sub_title") or abbr
 
     async def prefetch(self, events: list[Event]) -> None:
+        """Batch orderbooks (100 tickers per request), chunks in parallel."""
         tickers = [t for e in events for t in self._event_markets.get(e.venue_event_id, [])]
-        for i in range(0, len(tickers), 100):
-            chunk = tickers[i : i + 100]
+
+        async def chunk(i: int) -> None:
             data = await self._get(
                 "/markets/orderbooks",
-                params=[("tickers", t) for t in chunk],
+                params=[("tickers", t) for t in tickers[i : i + 100]],
                 fixture=f"orderbooks_{i // 100}",
             )
             for ob in (data or {}).get("orderbooks", []):
                 self._books[ob["ticker"]] = parse_book(ob["ticker"], ob)
+
+        await asyncio.gather(*(chunk(i) for i in range(0, len(tickers), 100)))
+
+    def peek_book(self, ticker: str) -> BinaryBook | None:
+        return self._books.get(ticker)
 
     async def get_markets(self, event: Event) -> list[Market]:
         out = []
