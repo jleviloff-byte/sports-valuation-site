@@ -16,10 +16,11 @@ h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 8px}
 .banner{background:var(--warn);color:#000;padding:8px 12px;border-radius:6px;margin-bottom:12px;font-weight:600}
 .killed{background:var(--bad);color:#fff}
 section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px;overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.num,th.num,td.nw{white-space:nowrap}
 th{cursor:pointer;color:var(--muted);font-weight:600}.num{text-align:right;font-variant-numeric:tabular-nums}
 .pos{color:var(--ok)}.neg{color:var(--bad)}.muted{color:var(--muted)}.inactive{opacity:.5}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}.grid>section{min-width:0}
 .chart{width:100%;height:auto}.axis{stroke:var(--line)}
 button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:4px 10px;cursor:pointer}
 button.kill{background:var(--bad);color:#fff;border:0;font-weight:700}
@@ -33,6 +34,7 @@ form{display:inline}
 <div class="bar">
   <h1>Arb Engine</h1>
   <span class="pill">mode: <b>{{ mode }}</b></span>
+  <span class="pill">data: <b>{{ source_label }}</b></span>
   <span class="pill">state: {{ cfg.state }}</span>
   <span class="pill">min net edge: {{ cfg.min_net_edge_pct }}%</span>
   <span class="pill">cap/arb: ${{ cfg.max_stake_per_arb }}</span>
@@ -47,7 +49,7 @@ form{display:inline}
 <thead><tr><th>Last seen (UTC)</th><th>League</th><th>Event</th><th>Market</th><th>Venues</th><th>Legs</th><th class="num">Gross %</th><th class="num">Net %</th><th class="num">Max profitable $</th><th class="num">Best profit $</th><th class="num">Persisted s</th><th>Status</th></tr></thead>
 <tbody>
 {% for o in opps %}<tr class="{{ '' if o.active else 'inactive' }}">
-<td>{{ o.last_seen.strftime('%m-%d %H:%M:%S') }}</td><td>{{ o.league }}</td><td>{{ o.event_title }}</td>
+<td class="nw">{{ o.last_seen.strftime('%m-%d %H:%M:%S') }}</td><td>{{ o.league }}</td><td>{{ o.event_title }}</td>
 <td>{{ o.market_type }}{% if o.line is not none %} {{ '%+g'|format(o.line) }}{% endif %}</td><td>{{ o.venue_pair }}</td>
 <td>{% for l in o.legs %}{{ l.venue }} {{ l.side }} {{ l.outcome }} @ {{ l.decimal }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
 <td class="num">{{ '%.2f'|format(o.gross_edge*100) }}</td>
@@ -103,8 +105,8 @@ form{display:inline}
 <section>
 <h2>Trade log</h2>
 <table><thead><tr><th>Time</th><th>Strategy</th><th>Mode</th><th>Status</th><th class="num">Cost</th><th class="num">Fees</th><th class="num">Locked P&amp;L</th><th>Notes</th></tr></thead><tbody>
-{% for t in trades %}<tr><td>{{ t.ts.strftime('%m-%d %H:%M:%S') }}</td><td>{{ t.strategy }}</td><td>{{ t.mode }}</td><td>{{ t.status }}</td>
-<td class="num">{{ '%.2f'|format(t.cost) }}</td><td class="num">{{ '%.2f'|format(t.fees) }}</td><td class="num {{ 'pos' if t.locked_pnl>0 else ('neg' if t.locked_pnl<0 else '') }}">{{ '%.2f'|format(t.locked_pnl) }}</td><td>{{ t.notes }}</td></tr>
+{% for t in trades %}<tr><td class="nw">{{ t.ts.strftime('%m-%d %H:%M:%S') }}</td><td>{{ t.strategy }}</td><td>{{ t.mode }}</td><td>{{ t.status }}</td>
+<td class="num">{{ '%.2f'|format(t.cost) }}</td><td class="num">{{ '%.2f'|format(t.fees) }}</td><td class="num {{ 'pos' if t.locked_pnl>0 else ('neg' if t.locked_pnl<0 else '') }}">{{ '%.2f'|format(t.locked_pnl) }}</td><td>{{ t.notes.split('|')[0] }}</td></tr>
 {% else %}<tr><td colspan="8" class="muted">No trades.</td></tr>{% endfor %}
 </tbody></table>
 </section>

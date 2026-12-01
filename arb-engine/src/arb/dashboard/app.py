@@ -80,11 +80,9 @@ def create_app(settings: Settings | None = None, db: DB | None = None, connector
             )
         series = pnl_series(trades)
         totals = {k: (v[-1][1] if v else 0.0) for k, v in series.items()}
-        fixtures = (
-            any(o.data_source == "fixtures" for o in opps)
-            or s.data_source == "fixtures"
-            or not s.odds_api_key
-        )
+        sources = {o.data_source for o in opps} | {t.data_source for t in trades}
+        fixtures = "fixtures" in sources or s.data_source == "fixtures"
+        source_label = "fixtures" if fixtures else ("live" if sources else "no data yet")
         return TEMPLATES.TemplateResponse(
             request,
             "index.html",
@@ -101,6 +99,7 @@ def create_app(settings: Settings | None = None, db: DB | None = None, connector
                 "chart": svg_chart(series),
                 "totals": totals,
                 "fixtures": fixtures,
+                "source_label": source_label,
                 "balances": app.state.balances,
             },
         )
