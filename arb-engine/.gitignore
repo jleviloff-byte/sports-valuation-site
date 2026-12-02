@@ -12,3 +12,5 @@ KILL_SWITCH
 *.pem
 *.key
 data/*.log
+data/allmarkets_run.start
+data/*.log
