@@ -14,3 +14,4 @@ KILL_SWITCH
 data/*.log
 data/allmarkets_run.start
 data/*.log
+data/allmarkets_gaps.txt
