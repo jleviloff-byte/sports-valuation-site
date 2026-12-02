@@ -133,6 +133,7 @@ class RulesFacts:
     comparator: str | None = None
     thresholds: list[float] = field(default_factory=list)
     clauses: dict[str, str] = field(default_factory=dict)
+    scope: dict[str, str] = field(default_factory=dict)  # what is measured, where, when
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -235,6 +236,7 @@ def extract(rules: str, source_field: str = "", title: str = "") -> RulesFacts:
     # Thresholds come from the market's own title and outcome when they state numbers
     # (e.g. "$73 to $73.99"); the rules text often carries unrelated numbers ("trimmed 20%").
     f.thresholds = _numbers_in(title) or _numbers_in(rules)
+    f.scope = scope_of(title)
     sentences = re.split(r"(?<=[.!?])\s+", rules)
     for k, pat in CLAUSES.items():
         hit = next((s.strip() for s in sentences if re.search(pat, s, re.I)), None)
@@ -244,6 +246,150 @@ def extract(rules: str, source_field: str = "", title: str = "") -> RulesFacts:
 
 
 INVERSE = {">": "<=", ">=": "<", "<": ">=", "<=": ">"}
+
+# ----- scope: the thing being measured, read from the title and outcome only -----
+STATES = [
+    "alabama",
+    "alaska",
+    "arizona",
+    "arkansas",
+    "california",
+    "colorado",
+    "connecticut",
+    "delaware",
+    "florida",
+    "georgia",
+    "hawaii",
+    "idaho",
+    "illinois",
+    "indiana",
+    "iowa",
+    "kansas",
+    "kentucky",
+    "louisiana",
+    "maine",
+    "maryland",
+    "massachusetts",
+    "michigan",
+    "minnesota",
+    "mississippi",
+    "missouri",
+    "montana",
+    "nebraska",
+    "nevada",
+    "ohio",
+    "oklahoma",
+    "oregon",
+    "pennsylvania",
+    "tennessee",
+    "texas",
+    "utah",
+    "vermont",
+    "virginia",
+    "washington",
+    "wisconsin",
+    "wyoming",
+] + [
+    "new hampshire",
+    "new jersey",
+    "new mexico",
+    "new york",
+    "north carolina",
+    "north dakota",
+    "rhode island",
+    "south carolina",
+    "south dakota",
+    "west virginia",
+]
+STATE_RE = re.compile(r"\b(" + "|".join(sorted(STATES, key=len, reverse=True)) + r")\b")
+COMMODITIES = {
+    "diesel": r"\bdiesel\b",
+    "gasoline": r"\bgas(?:oline)?\b(?! station)",
+    "bitcoin": r"\b(?:bitcoin|btc)\b",
+    "ethereum": r"\b(?:ethereum|eth)\b",
+    "solana": r"\b(?:solana|sol)\b",
+    "xrp": r"\bxrp\b",
+    "core_cpi": r"\bcore (?:cpi|inflation)\b",
+    "cpi": r"(?<!core )\b(?:cpi|inflation)\b",
+    "pce": r"\bpce\b",
+    "fed_rate": r"\bfed(?:eral)? (?:funds )?rate\b|\bfomc\b",
+    "unemployment": r"\bunemployment\b",
+    "gdp": r"\bgdp\b",
+}
+AGG = [
+    ("max", r"\bhow high\b|\bhighest\b|\bmax(?:imum)?\b|\bpeak\b"),
+    ("min", r"\bhow low\b|\blowest\b|\bmin(?:imum)?\b"),
+    ("end", r"\bend of\b|\byear-end\b|\bat year end\b|\bclose of\b"),
+]
+PERIOD = [
+    ("week", r"\bthis week\b|\bweekly\b"),
+    (
+        "month",
+        r"\bthis month\b|\bmonthly\b|\bin (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{4}\b",
+    ),
+    ("year", r"\bthis year\b|\bin \d{4}\b|\byear-end\b|\bend of \d{4}\b"),
+    (
+        "day",
+        r"\btoday\b|\btomorrow\b|\bon (?:mon|tue|wed|thu|fri|sat|sun)|\bon (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d",
+    ),
+]
+
+
+def _clock(t: str) -> str | None:
+    t = t.lower().replace(".", "").replace(" ", "")
+    if t == "noon":
+        return "12:00"
+    if t == "midnight":
+        return "00:00"
+    m = re.fullmatch(r"(\d{1,2})(?::(\d{2}))?(am|pm)?", t)
+    if not m:
+        return None
+    h, mi = int(m[1]), int(m[2] or 0)
+    if m[3] == "pm" and h != 12:
+        h += 12
+    if m[3] == "am" and h == 12:
+        h = 0
+    return f"{h:02d}:{mi:02d}" if h < 24 and mi < 60 else None
+
+
+def scope_of(title: str) -> dict[str, str]:
+    """Geography, commodity, aggregation, period and clock time named in the title.
+
+    Two markets with the same threshold and end date still differ when one is New Jersey gas and
+    the other US diesel, or one is the 4pm print and the other the 5pm print."""
+    low = title.lower()
+    out: dict[str, str] = {}
+    geo = sorted(set(STATE_RE.findall(low)))
+    out["geo"] = ",".join(geo) if geo else "national"
+    com = sorted(k for k, pat in COMMODITIES.items() if re.search(pat, low))
+    if com:
+        out["commodity"] = ",".join(com)
+    agg = [k for k, pat in AGG if re.search(pat, low)]
+    if agg:
+        out["aggregation"] = agg[0]
+    per = [k for k, pat in PERIOD if re.search(pat, low)]
+    if per:
+        out["period"] = per[0]
+    clocks = [c for c in (_clock(t) for t in re.findall(TIME_RE, title, re.I)) if c]
+    if clocks:
+        out["clock"] = ",".join(sorted(set(clocks)))
+    return out
+
+
+def scope_status(a: dict[str, str], b: dict[str, str]) -> tuple[str, list[str]]:
+    """'different' when a field is named on both sides with different values."""
+    diffs, gaps = [], []
+    for k in ("geo", "commodity", "aggregation", "period", "clock"):
+        x, y = a.get(k), b.get(k)
+        if x and y and x != y:
+            diffs.append(f"{k}: {x} vs {y}")
+        elif bool(x) != bool(y) and k in ("aggregation", "clock"):
+            gaps.append(f"{k} on one side only ({x or y})")
+    if diffs:
+        return "different", diffs
+    if gaps:
+        return "missing_one", gaps
+    return "same", []
 
 
 def diff(a: RulesFacts, b: RulesFacts) -> dict[str, dict]:
@@ -283,6 +429,8 @@ def diff(a: RulesFacts, b: RulesFacts) -> dict[str, dict]:
             "status": _yes_status(a, b),
         },
     }
+    sst, sreasons = scope_status(a.scope, b.scope)
+    out["scope"] = {"a": a.scope, "b": b.scope, "status": sst, "detail": sreasons}
     for k in CLAUSES:
         out[k] = {
             "a": a.clauses.get(k),
@@ -333,6 +481,9 @@ def classify(d: dict[str, dict]) -> tuple[str, list[str], str]:
             f"point in time vs any time before: '{d['deadline_kind']['a']}' vs "
             f"'{d['deadline_kind']['b']}'"
         )
+    sc = d.get("scope", {"status": "same", "detail": []})
+    if sc["status"] == "different":
+        reasons.append("measures something else: " + "; ".join(sc["detail"]))
     if reasons:
         return MISMATCH, reasons, orient
     if d["time_zone"]["status"] == "different":
@@ -350,6 +501,8 @@ def classify(d: dict[str, dict]) -> tuple[str, list[str], str]:
         "same",
         "inverse",
     }
+    if sc["status"] == "missing_one":
+        return UNSURE, reasons + sc["detail"], orient
     if not core_same:
         return UNSURE, reasons or ["deadline or YES condition not confirmed"], orient
     if (

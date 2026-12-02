@@ -102,3 +102,31 @@ def test_dashboard_shows_scan_health(tmp_path):
     assert "Scan cycle median / p90" in html and "2.5s / 7.9s" in html
     assert "Polymarket 429s" in html and "<b>6</b>" in html
     assert "Rejected: stale price" in html and "<b>4</b>" in html
+
+
+def test_sports_persist_leaves_allmarkets_rows_active(sc):
+    """Regression: the sports scanner deactivated all-markets rows (A, C-*) every cycle."""
+    from arb.storage.db import Opportunity, now
+
+    with sc.db.session() as s:
+        for mt in ("A", "C-yes", "moneyline"):
+            s.add(
+                Opportunity(
+                    key="k-" + mt,
+                    first_seen=now(),
+                    last_seen=now(),
+                    market_type=mt,
+                    league="x",
+                    event_title="t",
+                    venue_pair="v",
+                    legs=[],
+                    scans=1,
+                    involves_sportsbook=False,
+                    data_source="live",
+                )
+            )
+        s.commit()
+    sc.persist([])
+    with sc.db.session() as s:
+        active = {o.market_type: o.active for o in s.query(Opportunity)}
+    assert active == {"A": True, "C-yes": True, "moneyline": False}

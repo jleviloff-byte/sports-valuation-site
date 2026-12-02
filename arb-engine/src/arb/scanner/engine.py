@@ -43,6 +43,7 @@ from arb.venues.http import VenueHTTP
 log = logging.getLogger(__name__)
 EXCHANGES = {"kalshi", "polymarket_us"}
 LOOKBACK_H = 4.0  # a game that started up to 4h ago counts as in progress while its market is open
+ALLMARKET_TYPES = ("A", "C-yes", "C-no")  # rows owned by the all-markets engine
 MIN_GROSS = 1e-6  # a sum of exactly 1.00 can come out as +1e-16 in floats; that is not an edge
 
 
@@ -496,7 +497,12 @@ class Scanner:
                 opp.days_to_settle = max((st - datetime.now(UTC)).total_seconds() / 86400, 1 / 24)
                 opp.annualized = c.result.net_edge * 365 / opp.days_to_settle
                 saved.append(opp)
-            for opp in s.scalars(select(Opportunity).where(Opportunity.active)):
+            # only sports-scanner rows: all-markets rows (A, C-*) share the table
+            for opp in s.scalars(
+                select(Opportunity).where(
+                    Opportunity.active, Opportunity.market_type.not_in(ALLMARKET_TYPES)
+                )
+            ):
                 if opp.key not in seen:
                     opp.active = False
             s.commit()

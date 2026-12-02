@@ -119,6 +119,31 @@ class MatchService:
         log.info("matching: %s", stats)
         return stats
 
+    def reclassify(self) -> dict[str, int]:
+        """Re-run the rules diff on every stored pair (after a classifier change).
+
+        Uses the titles and rules saved on the pair; LLM verdicts are left alone. A pair whose
+        class changes goes back to pending if it had been decided."""
+        moves: dict[str, int] = {}
+        with self.db.session() as s:
+            for r in s.scalars(select(PairReview).where(PairReview.method == "rules")):
+                fa = extract(r.rules_a or "", r.source_a or "", f"{r.title_a} {r.outcome_a}")
+                fb = extract(r.rules_b or "", r.source_b or "", f"{r.title_b} {r.outcome_b}")
+                d = diff(fa, fb)
+                cls, reasons, orient = classify(d)
+                if cls != r.classification:
+                    k = f"{r.classification}->{cls}"
+                    moves[k] = moves.get(k, 0) + 1
+                    if r.status != "pending":
+                        r.status, r.decided_at = "pending", None
+                        r.decision_note = "classifier changed since the last decision"
+                r.classification, r.orientation = cls, orient
+                r.diff, r.reasons = d, list(reasons)
+                r.updated = now()
+            s.commit()
+        log.info("reclassify: %s", moves)
+        return moves
+
     @staticmethod
     def _side(m: UniverseMarket) -> dict:
         return {

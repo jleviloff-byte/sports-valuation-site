@@ -167,3 +167,43 @@ def test_cannot_approve_mismatch_or_unsure(tmp_path, cls):
     c.post("/pairs/1/approve")
     with db.session() as ses:
         assert ses.get(PairReview, 1).status == "pending"
+
+
+def test_scope_separates_lookalike_markets():
+    """Same threshold and end date, different thing measured: never EXACT/EQUIVALENT."""
+    from arb.xmatch.rules import classify, diff, extract
+
+    def cls(ta: str, tb: str) -> str:
+        return classify(diff(extract("", "", ta), extract("", "", tb)))[0]
+
+    assert (
+        cls(
+            "BTC Price at 4:00PM ET on Tue, Dec 1 $60,500 or above",
+            "BTC price on Dec 1, 2026 at 5pm EST? $60,500 or above",
+        )
+        == MISMATCH
+    )
+    assert (
+        cls(
+            "How high will gas prices in California get this year? Above $6.80",
+            "How high will US diesel prices get in 2026? Above $6.80",
+        )
+        == MISMATCH
+    )
+    assert (
+        cls("US Gas Prices This Week Above $3.66", "New Jersey gas prices this week Above 3.66")
+        == MISMATCH
+    )
+    assert (
+        cls(
+            "How High Will US Gas Prices Get This Month? Above $3.80",
+            "New Jersey gas price at year-end 2026 Above 3.80",
+        )
+        == MISMATCH
+    )
+    assert cls("Core CPI MoM in November Above -0.1%", "CPI in November Above -0.1%") == MISMATCH
+    from arb.xmatch.rules import scope_of, scope_status
+
+    a = scope_of("BTC Price at 11:00PM ET on Tue, Dec 1 $59,700 or above")
+    b = scope_of("BTC price on Dec 1, 2026 at 11pm EST? $59,700 or above")
+    assert scope_status(a, b)[0] == "same"

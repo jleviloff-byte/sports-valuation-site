@@ -1,4 +1,129 @@
-# Evidence report: Kalshi vs Polymarket US, paper mode
+# Evidence report, paper mode
+
+Two runs. Part 1 is the all-markets run (every category, four venues). Part 2 is the earlier sports-only run.
+
+# Part 1: All-markets run, 2026-12-01 to 2026-12-02
+
+## Verdict
+
+| Category | Strategy | Verdict | Why |
+|---|---|---|---|
+| Crypto | A (cross-venue) | **NO-GO for now** | 32 opportunities survived match review in 4.1 hours. Median net edge 0.31%. The 22 that beat the hurdle would have made $30 in total on $2,108 of capital. The resolution sources (Kalshi uses a CF Benchmarks index; Polymarket US's source is unconfirmed) still need checking by hand. |
+| Economics (gas, diesel, CPI) | A | **NO-GO for now; worth a manual look** | 23 survived. Median net edge 0.8% over a median 37 days to settlement, which is 7.4% annualized against a 4.35% hurdle. The 16 that beat the hurdle would have made $17 on $1,281. The edge is real on paper but small, and the capital is locked for over a month. |
+| Politics, culture, finance, weather | A | **NO-GO** | 2,231 positive-edge pairs were found and none survived match review. Every one was MISMATCH or UNSURE: different questions that look alike. |
+| All categories | C (single-venue exhaustive set) | **NO-GO** | 2,432 exhaustive Kalshi sets were checked every cycle. Three had a positive edge after fees, all sports, at 0.1% (18 cents in total). Kalshi prices its sets tightly. |
+| All categories | B (maker-taker) | **Not tested** | B only runs on approved pairs, and no pair was approved during the run (see blockers). |
+| Sports | A and B | **Unchanged: provisional** | See Part 2. The sports scanner ran alongside this run; its ledger is in the paper P&L table below. |
+
+**The run is short, and every number below should be read as indicative.** It covered 4.1 hours of live data, not the 24 hours asked for (see "Run coverage"). The automated match review also had a false-match bug during the run. It was fixed afterwards, and all numbers below use the fixed classifier.
+
+## Run coverage
+
+- Wall clock: 2026-12-01 20:45 UTC to 2026-12-02 04:51 UTC (8.1 h). Covered: **4.1 h** (sum of gaps under 10 minutes between logged refreshes and polls).
+- Gaps:
+  - 20:54 to 00:51 UTC: the first launch ran as a detached process and was killed when the cloud session went idle.
+  - 02:51 UTC: a 2-hour background leg hit its limit; the next leg started 13 seconds later.
+  - 04:51 UTC: the second leg hit the same limit. The environment does not allow restarting a background task that has already used the maximum timeout, so the run ended there (blocker 10).
+- Cadence:
+  - Market universe refreshed every 30 minutes (9 times per venue).
+  - Prices polled every 90 seconds (162 polls each on Kalshi and Polymarket US).
+  - The sports scanner kept its 15-second period.
+- Rate limits:
+  - Kalshi: 107 HTTP 429s on 4,575 requests (2.3%).
+  - Polymarket US: 0 on 3,526.
+  - PredictIt: 0 on 9.
+  - ForecastEx: 0 on 279.
+- Universe at the end:
+
+  | Venue | Open markets |
+  |---|---|
+  | Kalshi | 164,599 |
+  | ForecastEx | 9,357 |
+  | Polymarket US | 8,618 |
+  | PredictIt | 601 |
+
+## Two bugs found while reading the data, both fixed
+
+1. **The automated match review rated look-alike markets as EXACT or EQUIVALENT.** The rules diff compared thresholds, deadlines, time zones and sources, but not *what* was measured. Of the 196 opportunities that survived review during the run, 141 were false. Examples:
+   - BTC at 4pm ET against BTC at 5pm ET.
+   - California gasoline against US diesel.
+   - US gas against New Jersey gas.
+   - Monthly high against year-end price.
+   - Core CPI against headline CPI. This one showed a 200% "edge".
+
+   Fix: the diff now reads a scope from each title (geography, commodity, aggregation such as high/low/end, period, and clock time), and any conflict is a MISMATCH. Re-running it on the stored pairs gave:
+
+   | | Before | After |
+   |---|---|---|
+   | EXACT | 925 | 788 |
+   | EQUIVALENT | 347 | 233 |
+   | MISMATCH | 3,998 | 4,323 |
+
+   No money was at risk: nothing trades until Josh approves a pair, and none were approved. This is the reason the human approval step exists. The survivors below were each read by eye; the remaining doubt is the resolution source on the crypto pairs.
+2. **Persistence was not measurable from the stored rows.** The sports scanner shares the opportunities table and marked every all-markets row inactive every 15 seconds, so each 90-second cycle wrote a new row (424,371 rows for 5,080 distinct opportunities). Fix: the scanner only touches its own rows (regression test added). The report now collapses rows by opportunity key. "Observed" below is the number of cycles showing a positive edge times 90 seconds: total time visible, not necessarily continuous.
+
+## Opportunities by category and strategy
+
+"Found" counts distinct opportunities (same legs) with a positive net edge after fees at the best size within the $100 per-arb budget, at least once. "Survived" means an EXACT or EQUIVALENT pair (A) or a confirmed exhaustive set (C). Edges are the median over each opportunity's observations. Annualized is simple: net edge × 365 / days to settlement.
+
+| Category | Strat | Found | Per hour | Survived (during run) | Survived (fixed) | Beat hurdle |
+|---|---|---|---|---|---|---|
+| crypto | A | 2,507 | 607 | 101 | 32 | 22 |
+| economics | A | 339 | 82 | 95 | 23 | 16 |
+| politics | A | 490 | 119 | 0 | 0 | 0 |
+| culture | A | 1,366 | 331 | 0 | 0 | 0 |
+| finance | A | 186 | 45 | 0 | 0 | 0 |
+| weather | A | 189 | 46 | 0 | 0 | 0 |
+| sports | C | 3 | 0.7 | 3 | 3 | 3 |
+
+Survivors, after the fix:
+
+| Category | Strat | Median net edge | p90 | Max | Median days | Annualized median | Annualized p90 | Capital per arb (median) | Capital, all beat-hurdle | Profit, all beat-hurdle | Observed median / p90 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| crypto | A | 0.31% | 3.8% | 7.3% | 2.8 | 14% | >1,000% (hourly markets) | $99.77 | $2,108 | $30.15 | 13 min / 4.0 h |
+| economics | A | 0.80% | 2.3% | 5.8% | 37 | 7.4% | 24% | $99.26 | $1,281 | $16.83 | 17 min / 2.0 h |
+| sports | C | 0.11% | 0.13% | 0.14% | 0.55 | 66% | 108% | $26.97 | $137 | $0.18 | 50 min / 1.4 h |
+
+- Hurdle: 4.35%, the 3-month T-bill (FRED DGS3MO). That beats Kalshi's 3.50% interest rate, so the T-bill sets the hurdle.
+- "Capital" counts cash locked on both venues.
+- "Profit, all beat-hurdle" assumes each opportunity is taken once at its budget-capped size. It is an upper bound for 4.1 hours: it ignores latency, the second leg missing, and the fact that many opportunities share a leg.
+- Where the edges were:
+  - Crypto: hourly and daily BTC and ETH strikes where Polymarket US and Kalshi print at the same hour, and the year-end BTC ranges.
+  - Economics: AAA gas and diesel: US monthly high and low, US yearly high and low, California yearly high, US and Alaska diesel monthly, and weekly US gas.
+- Held for review (edge above 10%):
+  - 70 pairs were flagged during the run.
+  - After the fix, none of the survivors had an edge above 10%. Every large edge was a false match. That supports the rule that a large edge means the match is wrong.
+
+## Paper P&L
+
+- **All-markets engine: $0, no trades.** Strategy A and B trade only approved pairs, and no pair was approved. Strategy C never cleared the minimum edge.
+- **Sports scanner,** run alongside on the same ledger:
+
+  | League | Strat | Trades | Settled | Failed (leg missed, unwound) | Realized | Fees | Still open (cost) |
+  |---|---|---|---|---|---|---|---|
+  | NBA | A | 15 | 1 | 14 | +$1.30 | $2.86 | $0 |
+  | NBA | B | 27 | 1 | 24 | -$2.42 | $1.39 | 2 trades |
+  | NCAAB | A | 56 | 3 | 53 | +$2.95 | $9.50 | $0 |
+  | NCAAB | B | 72 | 10 (+4 unwound, 2 hedged) | 56 | +$58.50 | $28.13 | $187.80 |
+  | NHL | A | 7 | 0 | 7 | $0 | $0 | $0 |
+  | NHL | B | 15 | 1 | 13 | +$7.29 | $1.96 | $36.99 |
+
+  Realized: +$67.62 on 192 attempts. "Failed" trades did not complete; any loss from unwinding a filled leg is included in realized. The B numbers rest on the simulated maker-fill rule (Part 2, section 5) and are not evidence that maker quotes fill.
+
+## Settlement disagreements (the key number)
+
+**0 of 16** cross-venue trades settled differently on the two venues. All 16 were sports games settled within hours. No long-dated non-sports position was ever opened, so this run gives **no evidence** on whether Kalshi and Polymarket US settle economics or crypto markets the same way. That question stays open until approved pairs trade and settle.
+
+## What would change these verdicts
+
+1. A full 24-hour (better, 7-day) run on a machine that stays up, with the fixed matcher, so edges are measured on clean pairs from the start.
+2. Josh reviewing the 55 surviving pairs in the queue, and approving the gas and diesel pairs and the same-hour BTC and ETH pairs whose sources match. Strategy A and B then trade on paper and produce settlements.
+3. Confirming Polymarket US's crypto resolution source against Kalshi's CF Benchmarks index.
+4. Economics is the closest to GO. At about 3 points over the hurdle on about $1,300 of deployable capital, it is worth about $40 a year. It would need ten times the depth to matter.
+
+Data: `data/allmarkets.db`, `data/allmarkets_ledger.db` (gitignored). Summary: `docs/evidence/allmarkets_summary.json`, from `scripts/allmarkets_report.py`.
+
+# Part 2: Sports run, Kalshi vs Polymarket US
 
 Run: 2026-12-01, 15:25 to 18:24 UTC (9:25am to 12:24pm CT), 2.98 hours, live public data, paper mode, no keys. Data: `data/evidence.db` (gitignored); summaries in `docs/evidence/`.
 
